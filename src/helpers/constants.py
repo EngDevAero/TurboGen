@@ -29,7 +29,8 @@ Array1DList = list[Array1D]
 Array2D = npt.NDArray[np.float64]
 Array2DList = list[Array2D]
 Array3D = npt.NDArray[np.float64]
-FloatOrArray = float | Array1D | Array2D
+# FloatOrArray = float | Array1D | Array2D
+FloatOrArray = float | npt.NDArray[np.float64]
 FloatArrayPair = TypeVar("FloatArrayPair", float, Array1D, Array1DList, Array2D)
 
 # 2D plots

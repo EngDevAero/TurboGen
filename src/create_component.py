@@ -1,3 +1,5 @@
+from pprint import pprint
+from ocp_viewer import show
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -7,6 +9,7 @@ from src.impeller import (
     ImpellerDesign,
     ImpellerGeneration,
     PlotSettings,
+    BREPModelling,
 )
 from src.helpers import BladePlots3D
 
@@ -53,11 +56,13 @@ imp_gen.domain_boundaries()
 imp_gen.inlet_outlet_surfaces()
 imp_gen.convert_to_cartesian_3d()
 
+# pprint(imp_gen.imp_3d, depth=2)
+
 # Plots
 axes_lim = BladePlots3D.get_axes_limit(pts=init_pts)
 imp_design.plot_meridional_profiles()
-# imp_design.plot_angle_distribution(0.5)
-# imp_design.plot_blade_profile(0.5)
+imp_design.plot_angle_distribution(0.5)
+imp_design.plot_blade_profile(0.5)
 # imp_gen.plot_spline_spanwise(res=imp_design.res)
 imp_gen.plot_impeller(
     axes_lim,
@@ -110,8 +115,7 @@ imp_gen.plot_impeller(
     axes_lim,
     # --- Inlet surfaces ---
     inlet_in_surf=False,
-    inlet_out_surf=False,
-    # --- Outlet surfaces ---
+    inlet_out_surf=False, # --- Outlet surfaces ---
     outlet_in_surf=False,
     outlet_out_surf=False,
     # --- Shroud inlet surfaces ---
@@ -152,4 +156,12 @@ imp_gen.plot_impeller(
     inlet_shroud_periodic_high=False,
     outlet_shroud_periodic_high=False,
 )
-plt.show()
+# plt.show()
+
+brep_modelling = BREPModelling(imp_gen.imp_3d)
+surfaces = brep_modelling.periodic_passage()
+blades = brep_modelling.full_impeller()
+
+# Run: uv run python -m ocp_viewer
+# show(*surfaces.values(), names=list(surfaces.keys()))
+show(*blades.values())

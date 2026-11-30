@@ -69,3 +69,24 @@ class CoordinateConverter:
         cart_y = CoordinateConverter.cylindrical_to_cartesian_y(r=r, theta=theta)
         cart_z = CoordinateConverter.cylindrical_to_cartesian_z(x)
         return cart_x, cart_y, cart_z
+
+    @staticmethod
+    def quads_to_triangles(
+        x: FloatOrArray, y: FloatOrArray, z: FloatOrArray, flip_normals: bool = False
+    ):
+        """Convert quad grids to triagular shape, 1 quad grid to 2 triangles."""
+        # Get all four points
+        pt = np.stack((x, y, z), axis=-1)
+        pt00 = pt[:-1, :-1]
+        pt10 = pt[1:, :-1]
+        pt01 = pt[:-1, 1:]
+        pt11 = pt[1:, 1:]
+
+        # Convert to two triagle coordinates
+        tri1 = np.stack((pt00, pt10, pt11), axis=2)
+        tri2 = np.stack((pt00, pt11, pt01), axis=2)
+        tris = np.concatenate((tri1.reshape(-1, 3, 3), tri2.reshape(-1, 3, 3)))
+
+        if flip_normals:
+            tris = tris[:, ::-1, :]
+        return tris

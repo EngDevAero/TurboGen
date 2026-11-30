@@ -103,7 +103,7 @@ class ImpellerDesign:
 
     def blade_values_spanwise(
         self,
-        span_frac_list: list = [0, 0.25, 0.5, 0.75, 1],
+        span_frac_list: list = [0, 1],
         i_pt_LE: int | None = None,
         i_pt_TE: int | None = None,
     ) -> None:

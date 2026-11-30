@@ -18,7 +18,14 @@ can be displayed as a single passage or as the full component.
 - Spanwise spline check at chosen stream fractions.
 - 3D impeller, as a single passage or the full component, with each surface (SS, PS tip, hub, shroud, periodic) toggle on or off.
 
+![Meridional profile](docs/assests/meridional_plot.png)
+![Blade profile](docs/assests/blade_profile.png)
+![Full impeller](docs/assests/full_impeller.png)
+![Periodic passage](docs/assests/periodic_passage.png)
+
+### Boundary Representation (BREP)
+- Export the 3D geometry as `.step`, compatable with CAD tools.
+
 ## Roadmap
-- Extended inlet and outlet domains.
 - Customisable blade angle and thickness distributions.
-- `STL` and `STEP` export.
+- CLI components.

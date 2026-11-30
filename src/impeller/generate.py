@@ -384,18 +384,47 @@ class ImpellerGeneration:
                 )
             return np.array(x_inlet_in), np.array(r_inlet_in), np.array(theta_inlet_in)
 
+        def _get_row_values_periodic(dmain_dict, col_loc: Literal["first", "last"]):
+            col = 0 if col_loc == "first" else -1
+            x_n, r_n, theta_low_n, theta_high_n = (a[:, col] for a in np.array(dmain_dict))
+            return x_n, r_n, theta_low_n, theta_high_n
+
+        def _get_coordinates_periodic(
+            periodic_dict,
+            col_loc: Literal["first", "last"],
+            grid_dens: int,
+        ):
+            x, r, theta_low, theta_high = _get_row_values_periodic(periodic_dict, col_loc)
+
+            x_inlet_in = []
+            r_inlet_in = []
+            theta_inlet_in = []
+            for i in range(len(np.array(x))):
+                x_inlet_in.append(
+                    np.linspace(np.array(x)[i], np.array(x)[i], grid_dens)
+                )
+                r_inlet_in.append(
+                    np.linspace(np.array(r)[i], np.array(r)[i], grid_dens)
+                )
+                theta_inlet_in.append(
+                    np.linspace(
+                        np.array(theta_low)[i], np.array(theta_high)[i], grid_dens
+                    )
+                )
+            return np.array(x_inlet_in), np.array(r_inlet_in), np.array(theta_inlet_in)
+
         # Inlet/Outlet surfaces
-        x_inlet_in, r_inlet_in, theta_inlet_in = _get_coordinates(
-            self.inlet_hub_wall, self.inlet_tip_surf, "first", self.grid_dens
+        x_inlet_in, r_inlet_in, theta_inlet_in = _get_coordinates_periodic(
+            self.inlet_periodic, "first", self.grid_dens
         )
-        x_inlet_out, r_inlet_out, theta_inlet_out = _get_coordinates(
-            self.inlet_hub_wall, self.inlet_tip_surf, "last", self.grid_dens
+        x_inlet_out, r_inlet_out, theta_inlet_out = _get_coordinates_periodic(
+            self.inlet_periodic, "last", self.grid_dens
         )
-        x_outlet_in, r_outlet_in, theta_outlet_in = _get_coordinates(
-            self.outlet_hub_wall, self.outlet_tip_surf, "first", self.grid_dens
+        x_outlet_in, r_outlet_in, theta_outlet_in = _get_coordinates_periodic(
+            self.outlet_periodic, "first", self.grid_dens
         )
-        x_outlet_out, r_outlet_out, theta_outlet_out = _get_coordinates(
-            self.outlet_hub_wall, self.outlet_tip_surf, "last", self.grid_dens
+        x_outlet_out, r_outlet_out, theta_outlet_out = _get_coordinates_periodic(
+            self.outlet_periodic, "last", self.grid_dens
         )
         self.inlet_in_surf = (
             x_inlet_in,
@@ -407,6 +436,7 @@ class ImpellerGeneration:
             r_inlet_out,
             theta_inlet_out,
         )
+
         self.outlet_in_surf = (
             x_outlet_in,
             r_outlet_in,
@@ -612,6 +642,7 @@ class ImpellerGeneration:
         )
 
     def _periodic_to_cartesian_3D(self, n_blade: int, pitch: float):
+        # Blade passage
         self.imp_3d[str(n_blade)]["periodic_low"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=self.imp_gen_val["x_arr_ordered"],
@@ -629,6 +660,7 @@ class ImpellerGeneration:
             )
         )
 
+        # Inlet domain
         self.imp_3d[str(n_blade)]["inlet_periodic_low"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=self.inlet_periodic[0],
@@ -643,6 +675,8 @@ class ImpellerGeneration:
                 theta=self.theta_direct * (self.inlet_periodic[3] + pitch),
             )
         )
+
+        # Outlet domain
         self.imp_3d[str(n_blade)]["outlet_periodic_low"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=self.outlet_periodic[0],
@@ -702,31 +736,6 @@ class ImpellerGeneration:
             shroud_wall_dict=self.shroud_wall,
             periodic_loc="periodic_high",
         )
-
-        # Inlet domain
-        x_in_low, r_in_low, theta_in_low = _get_shroud_periodic_surface(
-            tip_surf_dict=self.inlet_tip_surf,
-            shroud_wall_dict=self.inlet_shroud_wall,
-            periodic_loc="periodic_low",
-        )
-        x_in_high, r_in_high, theta_in_high = _get_shroud_periodic_surface(
-            tip_surf_dict=self.inlet_tip_surf,
-            shroud_wall_dict=self.inlet_shroud_wall,
-            periodic_loc="periodic_high",
-        )
-
-        # Outlet domain
-        x_out_low, r_out_low, theta_out_low = _get_shroud_periodic_surface(
-            tip_surf_dict=self.outlet_tip_surf,
-            shroud_wall_dict=self.outlet_shroud_wall,
-            periodic_loc="periodic_low",
-        )
-        x_out_high, r_out_high, theta_out_high = _get_shroud_periodic_surface(
-            tip_surf_dict=self.outlet_tip_surf,
-            shroud_wall_dict=self.outlet_shroud_wall,
-            periodic_loc="periodic_high",
-        )
-
         self.imp_3d[str(n_blade)]["shroud_periodic_low"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=x_low,
@@ -741,6 +750,18 @@ class ImpellerGeneration:
                 theta=theta_high + pitch,
             )
         )
+
+        # Inlet domain
+        x_in_low, r_in_low, theta_in_low = _get_shroud_periodic_surface(
+            tip_surf_dict=self.inlet_tip_surf,
+            shroud_wall_dict=self.inlet_shroud_wall,
+            periodic_loc="periodic_low",
+        )
+        x_in_high, r_in_high, theta_in_high = _get_shroud_periodic_surface(
+            tip_surf_dict=self.inlet_tip_surf,
+            shroud_wall_dict=self.inlet_shroud_wall,
+            periodic_loc="periodic_high",
+        )
         self.imp_3d[str(n_blade)]["inlet_shroud_periodic_low"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=x_in_low,
@@ -754,6 +775,18 @@ class ImpellerGeneration:
                 r=r_in_high,
                 theta=theta_in_high + pitch,
             )
+        )
+
+        # Outlet domain
+        x_out_low, r_out_low, theta_out_low = _get_shroud_periodic_surface(
+            tip_surf_dict=self.outlet_tip_surf,
+            shroud_wall_dict=self.outlet_shroud_wall,
+            periodic_loc="periodic_low",
+        )
+        x_out_high, r_out_high, theta_out_high = _get_shroud_periodic_surface(
+            tip_surf_dict=self.outlet_tip_surf,
+            shroud_wall_dict=self.outlet_shroud_wall,
+            periodic_loc="periodic_high",
         )
         self.imp_3d[str(n_blade)]["outlet_shroud_periodic_low"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
@@ -778,14 +811,6 @@ class ImpellerGeneration:
         """
         Plot every span spline from hub to tip at the specified stream
         location.
-
-        Parameters
-        ----------
-        ss_dens:         Array of SS theta values (rad).
-        ps_dens:         Array of PS theta values (rad).
-        dens:            Array of distance values on the span direction.
-        res:              The resolution of the blade profiles.
-        stream_frac_list: Sequence of stream fraction for plotting.
         """
         fig, ax = BladePlots2D.create_span_profile_figure()
         BladePlots2D.plot_blade_span_spline(
@@ -849,6 +874,12 @@ class ImpellerGeneration:
         shroud_periodic_high: bool = True,
         inlet_shroud_periodic_high: bool = True,
         outlet_shroud_periodic_high: bool = True,
+        # --- color settings ---
+        inlet_outlet_surf_color: str = "cyan",
+        blade_surf_color: str = "blue",
+        tip_surf_color: str = "cyan",
+        wall_surf_color: str = "darkblue",
+        periodic_surf_color: str = "lightgreen",
     ):
         """Plot the impeller will optional toogle to display/hide surfaces."""
         fig, ax = BladePlots3D.create_figure(axes_lim)
@@ -860,28 +891,28 @@ class ImpellerGeneration:
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_in_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=inlet_outlet_surf_color,
                 )
             if inlet_out_surf:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_out_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=inlet_outlet_surf_color,
                 )
             if outlet_in_surf:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_in_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=inlet_outlet_surf_color,
                 )
             if outlet_out_surf:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_out_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=inlet_outlet_surf_color,
                 )
 
             # Shroud inlet/outlet surfaces
@@ -890,208 +921,205 @@ class ImpellerGeneration:
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_inlet_in_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=inlet_outlet_surf_color,
                 )
             if shroud_inlet_out_surf:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_inlet_out_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=inlet_outlet_surf_color,
                 )
             if shroud_outlet_in_surf:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_outlet_in_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=inlet_outlet_surf_color,
                 )
             if shroud_outlet_out_surf:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_outlet_out_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=inlet_outlet_surf_color,
                 )
 
+            # Blade surfaces
             if SS:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["SS"],
                     ax=ax,
                     linewidth=0.5,
-                    color="blue",
+                    color=blade_surf_color,
                 )
-
             if PS:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["PS"],
                     ax=ax,
                     linewidth=0.5,
-                    color="blue",
+                    color=blade_surf_color,
                 )
 
+            # Tip surfaces
             if tip_surf:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["tip_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=tip_surf_color,
                 )
-
             if inlet_tip_surf:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_tip_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=tip_surf_color,
                 )
-
             if outlet_tip_surf:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_tip_surf"],
                     ax=ax,
                     linewidth=0.5,
-                    color="cyan",
+                    color=tip_surf_color,
                 )
 
-            if hub_wall:
-                BladePlots3D.plot_surface(
-                    cart_coords_3d=self.imp_3d[str(n)]["hub_wall"],
-                    ax=ax,
-                    linewidth=0.5,
-                    color="darkblue",
-                )
-
-            if shroud_wall:
-                BladePlots3D.plot_surface(
-                    cart_coords_3d=self.imp_3d[str(n)]["shroud_wall"],
-                    ax=ax,
-                    linewidth=0.5,
-                    color="darkblue",
-                )
-
+            # Hub walls
             if inlet_hub_wall:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_hub_wall"],
                     ax=ax,
                     linewidth=0.5,
-                    color="darkblue",
+                    color=wall_surf_color,
                 )
-
-            if inlet_shroud_wall:
+            if hub_wall:
                 BladePlots3D.plot_surface(
-                    cart_coords_3d=self.imp_3d[str(n)]["inlet_shroud_wall"],
+                    cart_coords_3d=self.imp_3d[str(n)]["hub_wall"],
                     ax=ax,
                     linewidth=0.5,
-                    color="darkblue",
+                    color=wall_surf_color,
                 )
-
             if outlet_hub_wall:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_hub_wall"],
                     ax=ax,
                     linewidth=0.5,
-                    color="darkblue",
+                    color=wall_surf_color,
                 )
 
+            # Shroud walls
+            if inlet_shroud_wall:
+                BladePlots3D.plot_surface(
+                    cart_coords_3d=self.imp_3d[str(n)]["inlet_shroud_wall"],
+                    ax=ax,
+                    linewidth=0.5,
+                    color=wall_surf_color,
+                )
+            if shroud_wall:
+                BladePlots3D.plot_surface(
+                    cart_coords_3d=self.imp_3d[str(n)]["shroud_wall"],
+                    ax=ax,
+                    linewidth=0.5,
+                    color=wall_surf_color,
+                )
             if outlet_shroud_wall:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_shroud_wall"],
                     ax=ax,
                     linewidth=0.5,
-                    color="darkblue",
+                    color=wall_surf_color,
                 )
 
-            if periodic_low:
-                BladePlots3D.plot_surface(
-                    cart_coords_3d=self.imp_3d[str(n)]["periodic_low"],
-                    ax=ax,
-                    linewidth=0.5,
-                    color="lightgreen",
-                )
+            # Periodic surfaces low
             if inlet_periodic_low:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_periodic_low"],
                     ax=ax,
                     linewidth=0.5,
-                    color="lightgreen",
+                    color=periodic_surf_color,
+                )
+            if periodic_low:
+                BladePlots3D.plot_surface(
+                    cart_coords_3d=self.imp_3d[str(n)]["periodic_low"],
+                    ax=ax,
+                    linewidth=0.5,
+                    color=periodic_surf_color,
                 )
             if outlet_periodic_low:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_periodic_low"],
                     ax=ax,
                     linewidth=0.5,
-                    color="lightgreen",
+                    color=periodic_surf_color,
                 )
 
-            if periodic_high:
-                BladePlots3D.plot_surface(
-                    cart_coords_3d=self.imp_3d[str(n)]["periodic_high"],
-                    ax=ax,
-                    linewidth=0.5,
-                    color="lightgreen",
-                )
+            # Periodic surfaces high
             if inlet_periodic_high:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_periodic_high"],
                     ax=ax,
                     linewidth=0.5,
-                    color="lightgreen",
+                    color=periodic_surf_color,
+                )
+            if periodic_high:
+                BladePlots3D.plot_surface(
+                    cart_coords_3d=self.imp_3d[str(n)]["periodic_high"],
+                    ax=ax,
+                    linewidth=0.5,
+                    color=periodic_surf_color,
                 )
             if outlet_periodic_high:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_periodic_high"],
                     ax=ax,
                     linewidth=0.5,
-                    color="lightgreen",
+                    color=periodic_surf_color,
                 )
 
-            if shroud_periodic_low:
-                BladePlots3D.plot_surface(
-                    cart_coords_3d=self.imp_3d[str(n)]["shroud_periodic_low"],
-                    ax=ax,
-                    linewidth=0.5,
-                    color="lightgreen",
-                )
-
-            if shroud_periodic_high:
-                BladePlots3D.plot_surface(
-                    cart_coords_3d=self.imp_3d[str(n)]["shroud_periodic_high"],
-                    ax=ax,
-                    linewidth=0.5,
-                    color="lightgreen",
-                )
-
+            # Shroud periodic surfaces low
             if inlet_shroud_periodic_low:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_shroud_periodic_low"],
                     ax=ax,
                     linewidth=0.5,
-                    color="lightgreen",
+                    color=periodic_surf_color,
                 )
-
-            if inlet_shroud_periodic_high:
+            if shroud_periodic_low:
                 BladePlots3D.plot_surface(
-                    cart_coords_3d=self.imp_3d[str(n)]["inlet_shroud_periodic_high"],
+                    cart_coords_3d=self.imp_3d[str(n)]["shroud_periodic_low"],
                     ax=ax,
                     linewidth=0.5,
-                    color="lightgreen",
+                    color=periodic_surf_color,
                 )
-
             if outlet_shroud_periodic_low:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_shroud_periodic_low"],
                     ax=ax,
                     linewidth=0.5,
-                    color="lightgreen",
+                    color=periodic_surf_color,
                 )
 
+            # Shroud periodic surfaces high
+            if inlet_shroud_periodic_high:
+                BladePlots3D.plot_surface(
+                    cart_coords_3d=self.imp_3d[str(n)]["inlet_shroud_periodic_high"],
+                    ax=ax,
+                    linewidth=0.5,
+                    color=periodic_surf_color,
+                )
+            if shroud_periodic_high:
+                BladePlots3D.plot_surface(
+                    cart_coords_3d=self.imp_3d[str(n)]["shroud_periodic_high"],
+                    ax=ax,
+                    linewidth=0.5,
+                    color=periodic_surf_color,
+                )
             if outlet_shroud_periodic_high:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_shroud_periodic_high"],
                     ax=ax,
                     linewidth=0.5,
-                    color="lightgreen",
+                    color=periodic_surf_color,
                 )
 
             if single_passage:
