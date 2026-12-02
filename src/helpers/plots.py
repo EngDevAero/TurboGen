@@ -288,6 +288,16 @@ class BladePlots3D:
         ax.plot_wireframe(x, y, z, **settings)
 
     @staticmethod
+    def plot_spline(cart_coords_3d: Coords3D, ax: AxesFigure3D, **line_kwargs):
+        # Custom settings
+        settings = {}
+        settings.update(line_kwargs)
+
+        ax.set_box_aspect((1, 1, 1))
+        x, y, z = cart_coords_3d
+        ax.plot(x, y, z, **settings)
+
+    @staticmethod
     def get_axes_limit(pts: InitialMeridionalPoints, f: float = 1.3) -> float:
         xmax = max(pts.pt_h2[1], pts.pt_s2[1])
         zmax = max(pts.pt_h2[0], pts.pt_s2[0])
