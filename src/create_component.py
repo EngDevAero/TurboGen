@@ -1,5 +1,3 @@
-from pprint import pprint
-from ocp_viewer import show
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -11,7 +9,7 @@ from src.impeller import (
     PlotSettings,
     BREPModelling,
 )
-from src.helpers import BladePlots3D
+from src.helpers import BladePlots3D, Hooks
 
 # Design inputs
 n_blades = 11
@@ -22,12 +20,19 @@ init_pts = InitialMeridionalPoints(
     pt_s2=(0.032, 0.065),
 )
 init_blade = InitialBladeValues(t_B=0.003, n_blades=n_blades)
-plt_settings = PlotSettings(blade_profile_res=100, grid_dens=10)
+plt_settings = PlotSettings(blade_profile_res=500, grid_dens=10)
 tip_clrance = 0.001
 theta_direct = -1
 span_frac_list = [0, 0.25, 0.5, 0.75, 1]
-i_pt_LE = 3
-i_pt_TE = 10
+i_pt_LE = 13
+i_pt_TE = 100
+
+hooks = Hooks(
+    on_loading=lambda msg: print(f"{msg}..."),
+    on_stat_change=lambda msg: print(msg),
+    on_warning=lambda msg: print(f"Warning: {msg}"),
+    on_error=lambda msg: print(f"Error: {msg}"),
+)
 
 
 # Design
@@ -44,18 +49,32 @@ imp_design = ImpellerDesign(
     l_inlet=0.01,
     l_outlet=0.02,
 )
-imp_design.blade_values_spanwise(span_frac_list)
+imp_design.blade_values_spanwise(span_frac_list, hooks=hooks)
 boundary_domain_values(imp_design)
 
 # Generate 3D geometry
 imp_gen = ImpellerGeneration(
-    grid_dens=plt_settings.grid_dens, theta_direct=theta_direct, imp_design=imp_design
+    grid_dens=plt_settings.grid_dens,
+    theta_direct=theta_direct,
+    n_blades=n_blades,
+    blade_vals=imp_design.blade_vals,
+    d_periodic=imp_design.d_periodic,
 )
 imp_gen.pre_process_design_values()
 imp_gen.spline_spanwise()
-imp_gen.domain_boundaries()
-# imp_gen.inlet_outlet_periodic_boundaries()
+imp_gen.domain_boundaries(
+    blade_pass_dmain_vals=imp_design.blade_pass_dmain_vals,
+    inlet_dmain_vals=imp_design.inlet_dmain_vals,
+    outlet_dmain_vals=imp_design.outlet_dmain_vals,
+)
+imp_gen.inlet_outlet_periodic_boundaries(
+    inlet_dmain_vals=imp_design.inlet_dmain_vals,
+    outlet_dmain_vals=imp_design.outlet_dmain_vals,
+    inlet_dmain_res=imp_design.outlet_dmain_res,
+    outlet_dmain_res=imp_design.outlet_dmain_res,
+)
 # imp_gen.inlet_outlet_surfaces()
+# imp_gen.shroud_inlet_outlet_surfaces()
 imp_gen.convert_to_cartesian_3d()
 
 # Plots
@@ -77,15 +96,30 @@ imp_gen.plot_impeller(
 #     inlet_tip_surf=False,
 #     outlet_tip_surf=False,
 # )
-plt.show()
+# plt.show()
 
 # Run: uv run python -m ocp_viewer
 brep_modelling = BREPModelling(
-    imp_design=imp_design, imp_design_vals=imp_gen.imp_design_vals
+    imp_design_vals=imp_gen.imp_design_vals,
+    d_periodic=imp_design.d_periodic,
 )
-brep_modelling.load_splines(theta_direct)
-bdary_surfs = brep_modelling.boundary_surfaces()
-blade_surfs = brep_modelling.blade_surfaces()
-full_imp = brep_modelling.full_impeller_surfaces(n_blades)
-show(full_imp)
-show(bdary_surfs, blade_surfs)
+brep_modelling.load_splines(
+    theta_direct,
+    imp_design.blade_vals,
+    imp_design.blade_pass_dmain_vals,
+    imp_design.inlet_dmain_vals,
+    imp_design.outlet_dmain_vals,
+    imp_design.inlet_dmain_stlines,
+    imp_design.outlet_dmain_stlines,
+)
+brep_modelling.end_wall_surfaces()
+brep_modelling.blade_surfaces()
+brep_modelling.inlet_domain_faces()
+brep_modelling.outlet_domain_faces()
+# brep_modelling.build_periodic_passage()
+brep_modelling.periodic_passage_with_labels()
+# brep_modelling.full_impeller_surfaces(n_blades)
+brep_modelling.show_periodic_passage()
+# brep_modelling.show_full_impeller()
+# passage = list(bdary_surfs) + list(blade_surfs)
+# brep_modelling.export_periodic_passage()

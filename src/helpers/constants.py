@@ -5,7 +5,7 @@ DO NOT IMPORT ANY LOCAL MODULES INTO THIS FILE.
 """
 
 from dataclasses import dataclass
-from typing import Any, Literal, TypedDict, TypeVar
+from typing import Any, Literal, TypedDict, TypeVar, Optional, Callable
 
 import numpy as np
 from numpy.linalg import matrix_power
@@ -82,6 +82,11 @@ class ImpBdaryDmainData(TypedDict):
     periodic_low: Array1D
     periodic_high: Array1D
 
+class ImpStreamlinesVals(TypedDict):
+    x_arr: Array1D
+    r_arr: Array1D
+    theta_mid_arr: Array1D
+
 
 class ImpDesignValsPerSpan(TypedDict):
     x_arr: Array1D
@@ -153,9 +158,41 @@ class ImpCoords3D(TypedDict):
     outlet_shroud_periodic_high: Coords3D
 
 
+class BREPBladeSurfs(TypedDict):
+    SS: Coords3D
+    PS: Coords3D
+
+
+class BREPEndWalls(TypedDict):
+    hub_camber: Coords3D
+    tip_camber: Coords3D
+    shroud_camber: Coords3D
+    inlet_hub_mid_sect: Coords3D
+    inlet_tip_mid_sect: Coords3D
+    inlet_shroud_mid_sect: Coords3D
+    outlet_hub_mid_sect: Coords3D
+    outlet_tip_mid_sect: Coords3D
+    outlet_shroud_mid_sect: Coords3D
+
+
+class BREPSplines(TypedDict):
+    blade_surfs: dict[str, BREPBladeSurfs]
+    end_walls: BREPEndWalls
+    stlines: dict
+
+
+class BREPSinglePassage(TypedDict):
+    d_theta: float
+
+
+class BREPParams(TypedDict):
+    splines: BREPSplines
+
+
 ImpellerBladeDict = dict[str, ImpellerBladeData]
 ImpBdaryDmainDict = dict[str, ImpBdaryDmainData]
 ImpDesignVals = dict[str, ImpDesignValsPerSpan]
+ImpStreamlinesDict = dict[str, ImpStreamlinesVals]
 ImpellerDataValOrdered = tuple[
     Array1D, Array2D, Array2D, Array2D, Array2D, Array2D, Array2D, Array2D
 ]
@@ -163,3 +200,11 @@ FullImp3D = dict[str, ImpCoords3D]
 
 
 UnpackedCurveSettings = tuple[Point, Point, Point, float, float, float]
+
+
+@dataclass
+class Hooks:
+    on_loading: Optional[Callable[[str], None]] = None
+    on_stat_change: Optional[Callable[[str], None]] = None
+    on_warning: Optional[Callable[[str], None]] = None
+    on_error: Optional[Callable[[Exception], None]] = None

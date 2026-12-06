@@ -233,8 +233,8 @@ class Blade:
         PS_span: Array1DList,
     ) -> ImpCoords2D:
         """
-        Sort the blade surface profile list and relevant blade datas (optional)
-        into increasing span fraction order.
+        Sort the blade surface profile list and relevant blade data into
+        increasing span fraction order.
 
         THE SURFACE LISTS MUST MATCH IT'S CORRESPONDING SPAN FRACTION LIST
         IN-ORDER TO SORT THE LISTS CORRECTLY.
