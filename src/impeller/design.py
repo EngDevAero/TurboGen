@@ -20,6 +20,7 @@ from src.helpers import (
     Hooks,
 )
 from src.helpers.constants import (
+    ImpStreamlinesDict,
     Point,
     Array1D,
     ImpellerBladeDict,
@@ -74,6 +75,8 @@ class ImpellerDesign:
     self.blade_pass_dmain_vals: Boundary surface values.
     self.inlet_dmain_vals:      Outlet domain values.
     self.outlet_dmain_vals:     Outlet domain values.
+    self.inlet_dmain_stlines:   Inlet domain streamlines values.
+    self.outlet_dmain_stlines:  Outlet domain streamlines values.
     """
 
     def __init__(
@@ -117,8 +120,8 @@ class ImpellerDesign:
         self.blade_pass_dmain_vals: ImpBdaryDmainDict = {}
         self.inlet_dmain_vals: ImpBdaryDmainDict = {}
         self.outlet_dmain_vals: ImpBdaryDmainDict = {}
-        self.inlet_dmain_stlines = {}
-        self.outlet_dmain_stlines = {}
+        self.inlet_dmain_stlines: ImpStreamlinesDict = {}
+        self.outlet_dmain_stlines: ImpStreamlinesDict = {}
 
     def blade_values_spanwise(
         self, span_frac_list: list = [0, 1], hooks: Hooks | None = None
@@ -337,7 +340,7 @@ class ImpellerDesign:
             "curve_settings": curve_settings if curve_settings else None,
         }
 
-    def blade_passage_domain_values(self):
+    def blade_passage_domain_values(self, hooks: Hooks | None = None):
         """
         The hub wall streamwise contour is same as the streamline contour at
         span fraction at 0.
@@ -348,6 +351,8 @@ class ImpellerDesign:
         The blade tip streamwise contour is same as the streamline contour at
         span fraction at 1.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Processing blade passage domain values")
 
         def _get_blade_passage_domain_values(surf: Literal["0", "1"]):
             x_arr = self.blade_vals[surf]["x_arr"]
@@ -413,43 +418,24 @@ class ImpellerDesign:
                 periodic_high=periodic_high_s,
             )
 
-    def inlet_domain_values(self):
-        """
-        Calculate the hub, tip and shroud boundary coordinates of the inlet domain,
-        and streamline values.
+    def inlet_domain_values(self, hooks: Hooks | None = None):
+        """Inlet domain values consist of it's end walls and streamlines."""
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Calculating inlet domain values")
 
-        Assumtion:
-        The inlet domain extends from the blade inlet in the axial direction.
-        """
+        self._inlet_domain_end_walls()
+        self._inlet_domain_streamlines()
 
-        def _get_inlet_domain_values(
-            surf: Literal["hub_wall", "shroud_wall", "tip_surf"],
-        ):
-            # Axial values
-            x_1 = np.array(self.blade_pass_dmain_vals[surf]["x_arr"])[0]
-            x = x_1 - self.l_inlet
-            x_arr = np.linspace(x, x_1, self.inlet_dmain_res)
-
-            # Radial values
-            r_1 = np.array(self.blade_pass_dmain_vals[surf]["r_arr"])[0]
-            r_arr = np.linspace(r_1, r_1, self.inlet_dmain_res)
-
-            # Theta values
-            mid_pt = np.array(self.blade_pass_dmain_vals[surf]["mid_pt_arr"])[0]
-            mid_pt_arr = np.linspace(mid_pt, mid_pt, self.inlet_dmain_res)
-            periodic_low = mid_pt_arr - self.d_periodic
-            periodic_high = mid_pt_arr + self.d_periodic
-
-            return x_arr, r_arr, mid_pt_arr, periodic_low, periodic_high
-
+    def _inlet_domain_end_walls(self):
+        """Calculate the hub, tip and shroud boundary coordinates of the inlet domain."""
         x_h_arr, r_h_arr, mid_pt_h_arr, periodic_low_h, periodic_high_h = (
-            _get_inlet_domain_values("hub_wall")
+            self._get_inlet_domain_values("hub_wall")
         )
         x_t_arr, r_t_arr, mid_pt_t_arr, periodic_low_t, periodic_high_t = (
-            _get_inlet_domain_values("tip_surf")
+            self._get_inlet_domain_values("tip_surf")
         )
         x_s_arr, r_s_arr, mid_pt_s_arr, periodic_low_s, periodic_high_s = (
-            _get_inlet_domain_values("shroud_wall")
+            self._get_inlet_domain_values("shroud_wall")
         )
 
         self._add_boundary_domain_values(
@@ -480,8 +466,37 @@ class ImpellerDesign:
             periodic_high=periodic_high_s,
         )
 
-        # Inlet domain streamlines:
-        # - Same number of sections as the spanwise blade profiles.
+    def _get_inlet_domain_values(
+        self,
+        surf: Literal["hub_wall", "shroud_wall", "tip_surf"],
+    ):
+        """
+        Assumtion:
+        The inlet domain extends from the blade inlet in the axial direction.
+        """
+        # Axial values
+        x_1 = np.array(self.blade_pass_dmain_vals[surf]["x_arr"])[0]
+        x = x_1 - self.l_inlet
+        x_arr = np.linspace(x, x_1, self.inlet_dmain_res)
+
+        # Radial values
+        r_1 = np.array(self.blade_pass_dmain_vals[surf]["r_arr"])[0]
+        r_arr = np.linspace(r_1, r_1, self.inlet_dmain_res)
+
+        # Theta values
+        mid_pt = np.array(self.blade_pass_dmain_vals[surf]["mid_pt_arr"])[0]
+        mid_pt_arr = np.linspace(mid_pt, mid_pt, self.inlet_dmain_res)
+        periodic_low = mid_pt_arr - self.d_periodic
+        periodic_high = mid_pt_arr + self.d_periodic
+
+        return x_arr, r_arr, mid_pt_arr, periodic_low, periodic_high
+
+    def _inlet_domain_streamlines(self):
+        """
+        A straight line with constant theta taken from the theta of the blade
+        camber at LE, and with the same number of sections as the spanwise blade
+        profiles.
+        """
         for span_frac, vals in self.blade_vals.items():
             x = vals["x_arr"][0]
             r = vals["r_arr"][0]
@@ -489,7 +504,7 @@ class ImpellerDesign:
             theta_start = vals["camber"][0]
 
             x_arr = np.array([x, -self.l_inlet])
-            r_arr = np.array([r, r])  # Stays constant across span
+            r_arr = np.array([r, r])
             theta_arr = np.array([theta_start, theta_start])
             self.inlet_dmain_stlines[span_frac] = {
                 "x_arr": x_arr,
@@ -497,43 +512,27 @@ class ImpellerDesign:
                 "theta_mid_arr": theta_arr,
             }
 
-    def outlet_domain_values(self):
+    def outlet_domain_values(self, hooks: Hooks | None = None):
+        """Outlet domain values consist of it's end walls and streamlines."""
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Calculating outlet domain values")
+
+        self._outlet_domain_end_walls()
+        self._outlet_domain_streamlines()
+
+    def _outlet_domain_end_walls(self):
         """
         Calculate the hub, tip and shroud boundary coordinates of the outlet domain,
         and streamline values.
-
-        Assumtion:
-        The outlet domain extends from the blade outlet in the radial direction.
         """
-
-        def _get_outlet_domain_values(
-            surf: Literal["hub_wall", "shroud_wall", "tip_surf"],
-        ):
-            # Axial values
-            x_2 = np.array(self.blade_pass_dmain_vals[surf]["x_arr"])[-1]
-            x_arr = np.linspace(x_2, x_2, self.outlet_dmain_res)
-
-            # Radial values
-            r_2 = np.array(self.blade_pass_dmain_vals[surf]["r_arr"])[-1]
-            r = r_2 + self.l_outlet
-            r_arr = np.linspace(r_2, r, self.outlet_dmain_res)
-
-            # Theta values
-            mid_pt = np.array(self.blade_pass_dmain_vals[surf]["mid_pt_arr"])[-1]
-            mid_pt_arr = np.linspace(mid_pt, mid_pt, self.outlet_dmain_res)
-            periodic_low = mid_pt_arr - self.d_periodic
-            periodic_high = mid_pt_arr + self.d_periodic
-
-            return x_arr, r_arr, mid_pt_arr, periodic_low, periodic_high
-
         x_h_arr, r_h_arr, mid_pt_h_arr, periodic_low_h, periodic_high_h = (
-            _get_outlet_domain_values("hub_wall")
+            self._get_outlet_domain_values("hub_wall")
         )
         x_s_arr, r_s_arr, mid_pt_s_arr, periodic_low_s, periodic_high_s = (
-            _get_outlet_domain_values("shroud_wall")
+            self._get_outlet_domain_values("shroud_wall")
         )
         x_t_arr, r_t_arr, mid_pt_t_arr, periodic_low_t, periodic_high_t = (
-            _get_outlet_domain_values("tip_surf")
+            self._get_outlet_domain_values("tip_surf")
         )
 
         self._add_boundary_domain_values(
@@ -564,15 +563,44 @@ class ImpellerDesign:
             periodic_high=periodic_high_t,
         )
 
-        # Outlet domain streamlines:
-        # - Same number of sections as the spanwise blade profiles.
+    def _get_outlet_domain_values(
+        self,
+        surf: Literal["hub_wall", "shroud_wall", "tip_surf"],
+    ):
+        """
+        Assumtion:
+        The outlet domain extends from the blade outlet in the radial direction.
+        """
+        # Axial values
+        x_2 = np.array(self.blade_pass_dmain_vals[surf]["x_arr"])[-1]
+        x_arr = np.linspace(x_2, x_2, self.outlet_dmain_res)
+
+        # Radial values
+        r_2 = np.array(self.blade_pass_dmain_vals[surf]["r_arr"])[-1]
+        r = r_2 + self.l_outlet
+        r_arr = np.linspace(r_2, r, self.outlet_dmain_res)
+
+        # Theta values
+        mid_pt = np.array(self.blade_pass_dmain_vals[surf]["mid_pt_arr"])[-1]
+        mid_pt_arr = np.linspace(mid_pt, mid_pt, self.outlet_dmain_res)
+        periodic_low = mid_pt_arr - self.d_periodic
+        periodic_high = mid_pt_arr + self.d_periodic
+
+        return x_arr, r_arr, mid_pt_arr, periodic_low, periodic_high
+
+    def _outlet_domain_streamlines(self):
+        """
+        A straight line with constant theta taken from the theta of the blade
+        camber at TE, and with the same number of sections as the spanwise blade
+        profiles.
+        """
         for span_frac, vals in self.blade_vals.items():
             x = vals["x_arr"][-1]
             r = vals["r_arr"][-1]
             beta = vals["beta_arr"][-1]
             theta_start = vals["camber"][-1]
 
-            x_arr = np.array([x, x])  # Stays constant across span
+            x_arr = np.array([x, x])
             r_arr = np.array([r, r + self.l_outlet])
             theta_arr = np.array([theta_start, theta_start])
             self.outlet_dmain_stlines[span_frac] = {
@@ -612,7 +640,10 @@ class ImpellerDesign:
             "periodic_high": periodic_high,
         }
 
-    def plot_meridional_profiles(self) -> None:
+    def plot_meridional_profiles(self, hooks: Hooks | None = None) -> None:
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Plotting the meridional profile")
+
         fig, ax = MeridionalPlots.create_meridional_figure()
 
         for key, value in self.blade_vals.items():
@@ -698,7 +729,14 @@ class ImpellerDesign:
 
         ax.grid()
 
-    def plot_angle_distribution(self, span_frac: float, legend: bool = False) -> None:
+    def plot_angle_distribution(
+        self, span_frac: float, legend: bool = False, hooks: Hooks | None = None
+    ) -> None:
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                f"Plotting blade's angle distributions at span fraction = {span_frac}"
+            )
+
         fig, ax = BladePlots2D.create_angle_distribution_figure()
         span_frac_str = str(span_frac)
         imp_design = self.blade_vals[span_frac_str]
@@ -723,7 +761,11 @@ class ImpellerDesign:
         self,
         span_frac: float,
         legend: bool = False,
+        hooks: Hooks | None = None,
     ) -> Plot2DList | None:
+        if hooks and hooks.on_loading:
+            hooks.on_loading(f"Plotting blade profile at span fraction = {span_frac}")
+
         fig, ax = BladePlots2D.create_blade_profile_figure()
         span_frac_str = str(span_frac)
         imp_design = self.blade_vals[span_frac_str]

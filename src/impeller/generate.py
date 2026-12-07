@@ -22,6 +22,7 @@ from src.helpers import (
     is_arrays_resolution_match,
 )
 from src.helpers.constants import (
+    Hooks,
     ImpBdaryDmainDict,
     ImpellerBladeData,
     ImpellerBladeDict,
@@ -146,11 +147,16 @@ class ImpellerGeneration:
         )
         return SS, PS
 
-    def pre_process_design_values(self) -> None:
+    def pre_process_design_values(self, hooks: Hooks | None = None) -> None:
         """
         Retrieve all the values from created blade profile across span and
         sort value arrays by increasing span.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                "Retrieving and processing design values for 3D geometry generation"
+            )
+
         # Append to value list for every span fraction
         span_frac_list: list[float] = []
         x_arr_span: Array1DList = []
@@ -190,12 +196,18 @@ class ImpellerGeneration:
     def spline_spanwise(
         self,
         method: Literal["cubic", "pchip"] = "cubic",
+        hooks: Hooks | None = None,
     ) -> None:
         """
         Create spline across the span of the blade so the blade surface is smooth.
 
         Method: Either CubicSpline or PchipInterpolator.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                f"Creating spline across blade span using '{method}' method"
+            )
+
         span_ordered = self._imp_design_vals_ordered["span_dens"]
         span_dens = Blade.get_spanwise_density(span_ordered, self.grid_dens)
 
@@ -222,8 +234,14 @@ class ImpellerGeneration:
         blade_pass_dmain_vals: ImpBdaryDmainDict,
         inlet_dmain_vals: ImpBdaryDmainDict,
         outlet_dmain_vals: ImpBdaryDmainDict,
+        hooks: Hooks | None = None,
     ):
         """Calculate the cylindrical coordinates for both the hub and shroud wall."""
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                "Calculating cylindrical coordinates of the domain's boundaries"
+            )
+
         # Blade passage domain
         self.blade_dmain_vals["hub_wall"] = self._get_domain_boundary_coordinates(
             blade_pass_dmain_vals, "hub_wall"
@@ -284,11 +302,18 @@ class ImpellerGeneration:
         outlet_dmain_vals: ImpBdaryDmainDict,
         inlet_dmain_res: int,
         outlet_dmain_res: int,
+        hooks: Hooks | None = None,
     ):
         """
         Calculate x, r, periodic_low, and periodic_high values at inlet and outlet domain
         for the creation of the periodic surfaces at both domains.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                "Calculating cylindrical coordinates of the periodic boundaries "
+                "of the extended domains"
+            )
+
         self.inlet_periodic = self._get_extended_domain_values(
             dmain="inlet",
             dmain_vals=inlet_dmain_vals,
@@ -350,11 +375,15 @@ class ImpellerGeneration:
         )
         return x_ext, r_ext, periodic_low_ext, periodic_high_ext
 
-    def inlet_outlet_surfaces(self):
+    def inlet_outlet_faces(self, hooks: Hooks | None = None):
         """
-        Calculate the inlet/outlet surfaces between the hub and blade tip
+        Calculate the inlet/outlet faces between the hub and blade tip
         of the inlet/outlet domains.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                "Calculating the cylindrical coordinates of the inlet/outlet faces"
+            )
 
         def _get_coordinates(
             periodic_dict,
@@ -420,11 +449,15 @@ class ImpellerGeneration:
             theta_outlet_out,
         )
 
-    def shroud_inlet_outlet_surfaces(self):
+    def shroud_inlet_outlet_faces(self, hooks: Hooks | None = None):
         """
         Calculate the inlet/outlet surfaces between the blade tip and the shroud
         of the inlet/outlet domains.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                "Calculating cylindrical coordinates of the shroud inlet/outlet faces"
+            )
 
         def _get_coordinates(
             hub_dmain_vals,
@@ -518,11 +551,17 @@ class ImpellerGeneration:
         blade_tip: bool = True,
         periodic: bool = False,
         inlet_outlet_surfs: bool = False,
+        hooks: Hooks | None = None,
     ) -> None:
         """
         Convert the cylindrical coordinates of the impeller to 3D Cartesian, and
         store values in self.imp_3d.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                "Converting all cylindrical coordinates into Cartesian coordinates"
+            )
+
         for n_blade in range(self.n_blades):
             self.imp_3d[str(n_blade)] = {}
             pitch = n_blade * self.d_periodic * 2
@@ -877,11 +916,17 @@ class ImpellerGeneration:
         self,
         res: int,
         stream_frac_list: Sequence[float] = (0.1, 0.5, 0.9),
+        hooks: Hooks | None = None,
     ) -> None:
         """
         Plot every span spline from hub to tip at the specified stream
         location.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                f"Plotting spanwise splines at stream fraction = {stream_frac_list}"
+            )
+
         fig, ax = BladePlots2D.create_span_profile_figure()
         BladePlots2D.plot_blade_span_spline(
             dens=self.imp_gen_val["span_dens"],
@@ -953,8 +998,14 @@ class ImpellerGeneration:
         periodic_surf_color_d: str = "green",
         # --- Dark mode ---
         dark_mode: bool = True,
+        hooks: Hooks | None = None,
     ):
         """Plot the impeller will optional toogle to display/hide surfaces."""
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                "Plotting impeller"
+            )
+
         if dark_mode:
             plt.style.use(["dark_background"])
             inlet_outlet_surf_color = inlet_outlet_surf_color_d

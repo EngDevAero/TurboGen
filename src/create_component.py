@@ -36,10 +36,10 @@ hooks = Hooks(
 
 
 # Design
-def boundary_domain_values(imp_design: ImpellerDesign):
-    imp_design.blade_passage_domain_values()
-    imp_design.inlet_domain_values()
-    imp_design.outlet_domain_values()
+def boundary_domain_values(imp_design: ImpellerDesign, hooks: Hooks | None = None):
+    imp_design.blade_passage_domain_values(hooks=hooks)
+    imp_design.inlet_domain_values(hooks=hooks)
+    imp_design.outlet_domain_values(hooks=hooks)
 
 
 imp_design = ImpellerDesign(
@@ -50,7 +50,7 @@ imp_design = ImpellerDesign(
     l_outlet=0.02,
 )
 imp_design.blade_values_spanwise(span_frac_list, hooks=hooks)
-boundary_domain_values(imp_design)
+boundary_domain_values(imp_design, hooks=hooks)
 
 # Generate 3D geometry
 imp_gen = ImpellerGeneration(
@@ -60,42 +60,42 @@ imp_gen = ImpellerGeneration(
     blade_vals=imp_design.blade_vals,
     d_periodic=imp_design.d_periodic,
 )
-imp_gen.pre_process_design_values()
-imp_gen.spline_spanwise()
+imp_gen.pre_process_design_values(hooks=hooks)
+imp_gen.spline_spanwise(hooks=hooks)
 imp_gen.domain_boundaries(
     blade_pass_dmain_vals=imp_design.blade_pass_dmain_vals,
     inlet_dmain_vals=imp_design.inlet_dmain_vals,
     outlet_dmain_vals=imp_design.outlet_dmain_vals,
+    hooks=hooks,
 )
 imp_gen.inlet_outlet_periodic_boundaries(
     inlet_dmain_vals=imp_design.inlet_dmain_vals,
     outlet_dmain_vals=imp_design.outlet_dmain_vals,
     inlet_dmain_res=imp_design.outlet_dmain_res,
     outlet_dmain_res=imp_design.outlet_dmain_res,
+    hooks=hooks,
 )
-# imp_gen.inlet_outlet_surfaces()
-# imp_gen.shroud_inlet_outlet_surfaces()
-imp_gen.convert_to_cartesian_3d()
+imp_gen.inlet_outlet_faces(hooks=hooks)
+imp_gen.shroud_inlet_outlet_faces(hooks=hooks)
+imp_gen.convert_to_cartesian_3d(hooks=hooks)
 
 # Plots
 axes_lim = BladePlots3D.get_axes_limit(pts=init_pts)
-# imp_design.plot_meridional_profiles()
-# imp_design.plot_angle_distribution(0.5)
-# imp_design.plot_blade_profile(0.5)
-# imp_gen.plot_spline_spanwise(res=imp_design.res)
+imp_design.plot_meridional_profiles(hooks=hooks)
+imp_design.plot_angle_distribution(0.5, hooks=hooks)
+imp_design.plot_blade_profile(0.5, hooks=hooks)
+imp_gen.plot_spline_spanwise(res=imp_design.res, hooks=hooks)
+imp_gen.plot_impeller(axes_lim, single_passage=True, hooks=hooks)
 imp_gen.plot_impeller(
     axes_lim,
-    single_passage=True,
+    shroud_wall=False,
+    inlet_shroud_wall=False,
+    outlet_shroud_wall=False,
+    tip_surf=False,
+    inlet_tip_surf=False,
+    outlet_tip_surf=False,
+    hooks=hooks,
 )
-# imp_gen.plot_impeller(
-#     axes_lim,
-#     shroud_wall=False,
-#     inlet_shroud_wall=False,
-#     outlet_shroud_wall=False,
-#     tip_surf=False,
-#     inlet_tip_surf=False,
-#     outlet_tip_surf=False,
-# )
 # plt.show()
 
 # Run: uv run python -m ocp_viewer
@@ -116,10 +116,10 @@ brep_modelling.end_wall_surfaces()
 brep_modelling.blade_surfaces()
 brep_modelling.inlet_domain_faces()
 brep_modelling.outlet_domain_faces()
-# brep_modelling.build_periodic_passage()
-brep_modelling.periodic_passage_with_labels()
-# brep_modelling.full_impeller_surfaces(n_blades)
-brep_modelling.show_periodic_passage()
-# brep_modelling.show_full_impeller()
-# passage = list(bdary_surfs) + list(blade_surfs)
-# brep_modelling.export_periodic_passage()
+periodic_passage = brep_modelling.assemble_periodic_passage(
+    # inlet_dmain_faces=False, outlet_dmain_faces=False
+)
+# full_imp = brep_modelling.full_impeller_surfaces(n_blades, periodic_passage)
+brep_modelling.show_component(periodic_passage)
+# brep_modelling.show_component(full_imp)
+# brep_modelling.export_component(periodic_passage, "periodic_passage.step")

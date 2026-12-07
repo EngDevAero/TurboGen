@@ -27,6 +27,7 @@ from src.helpers.constants import (
     BREPParams,
     Coords3D,
     ImpBdaryDmainDict,
+    ImpDesignVals,
     ImpStreamlinesDict,
     ImpellerBladeDict,
     RotationDirect,
@@ -39,14 +40,20 @@ class BREPModelling:
     ----------
     imp_design_vals: Dictionary containing data values at every calculated span fraction.
     d_periodic:      Theta value from the camber to periodic boundary (rad).
+    scale:           Scaling factor for component.
 
     Attributes
     ----------
-    self.imp_design_vals: Dictionary containing data values at every calculated span fraction.
-    self.brep_params:     Dictionary containing data values required for BREP construction.
+    self.imp_design_vals:  Dictionary containing data values at every calculated span fraction.
+    self.d_periodic:       Theta value from the camber to periodic boundary (rad).
+    self.scale:            Scaling factor for the component.
+    self.brep_params:      Dictionary containing data values required for BREP construction.
+    self.periodic_passage: Dictionary containing created BREP components of a single passage.
     """
 
-    def __init__(self, imp_design_vals, d_periodic: float, scale: float = 1000):
+    def __init__(
+        self, imp_design_vals: ImpDesignVals, d_periodic: float, scale: float = 1000
+    ):
         self.imp_design_vals = imp_design_vals
         self.d_periodic = d_periodic
         self.scale = scale
@@ -74,7 +81,7 @@ class BREPModelling:
         outlet_dmain_vals: ImpBdaryDmainDict,
         inlet_dmain_stlines: ImpStreamlinesDict,
         outlet_dmain_stlines: ImpStreamlinesDict,
-    ):
+    ) -> None:
         """
         Convert coordinates of all splines that are necessary for the
         construction of the comonent from cylindrical to Cartesian
@@ -104,7 +111,7 @@ class BREPModelling:
             theta_direct=theta_direct, outlet_dmain_stlines=outlet_dmain_stlines
         )
 
-    def _blade_splines(self, theta_direct: RotationDirect):
+    def _blade_splines(self, theta_direct: RotationDirect) -> None:
         """
         Convert all blade surface cylindrical coordinates to Cartesian coordinates
         at every specified span fraction and write to self.brep_params.
@@ -134,7 +141,7 @@ class BREPModelling:
         theta_direct: RotationDirect,
         blade_vals: ImpellerBladeDict,
         blade_pass_dmain_vals: ImpBdaryDmainDict,
-    ):
+    ) -> None:
         """
         Convert blade cambers coordinates at end walls from cylindrical coordinates
         to Cartesian coordinates at every specified span fraction and write to
@@ -166,7 +173,7 @@ class BREPModelling:
 
     def _inlet_domain_end_wall_splines(
         self, theta_direct: RotationDirect, inlet_dmain_vals: ImpBdaryDmainDict
-    ):
+    ) -> None:
         """
         Convert inlet domain coordinates at mid point of the end walls from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write to
@@ -196,33 +203,9 @@ class BREPModelling:
             )
         )
 
-    def _inlet_domain_streamlines(
-        self, theta_direct: RotationDirect, inlet_dmain_stlines: ImpStreamlinesDict
-    ):
-        """
-        Convert inlet domain streamline coordinates at mid point from cylindrical
-        coordinates to Cartesian coordinates at every specified span fraction and write
-        every streamlines coordinates to self.brep_params as a single list.
-        """
-        self.brep_params["splines"]["stlines"]["inlet_dmain"] = []
-
-        inlet_dmain = self.brep_params["splines"]["stlines"]["inlet_dmain"]
-        for span_frac, vals in inlet_dmain_stlines.items():
-            inlet_dmain.append(
-                [
-                    CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                        x=inlet_dmain_stlines[span_frac]["x_arr"],
-                        r=inlet_dmain_stlines[span_frac]["r_arr"],
-                        theta=theta_direct
-                        * inlet_dmain_stlines[span_frac]["theta_mid_arr"],
-                    )
-                ]
-            )
-        return
-
     def _outlet_domain_end_wall_splines(
         self, theta_direct: RotationDirect, outlet_dmain_vals: ImpBdaryDmainDict
-    ):
+    ) -> None:
         """
         Convert outlet domain coordinates at mid point of the end walls from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write to
@@ -252,9 +235,28 @@ class BREPModelling:
             )
         )
 
+    def _inlet_domain_streamlines(
+        self, theta_direct: RotationDirect, inlet_dmain_stlines: ImpStreamlinesDict
+    ) -> None:
+        """
+        Convert inlet domain streamline coordinates at mid point from cylindrical
+        coordinates to Cartesian coordinates at every specified span fraction and write
+        every streamlines coordinates to self.brep_params as a single list.
+        """
+        self.brep_params["splines"]["stlines"]["inlet_dmain"] = []
+
+        inlet_dmain = self.brep_params["splines"]["stlines"]["inlet_dmain"]
+        for span_frac, vals in inlet_dmain_stlines.items():
+            stline = CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                x=inlet_dmain_stlines[span_frac]["x_arr"],
+                r=inlet_dmain_stlines[span_frac]["r_arr"],
+                theta=theta_direct * inlet_dmain_stlines[span_frac]["theta_mid_arr"],
+            )
+            inlet_dmain.append([stline])
+
     def _outlet_domain_streamlines(
         self, theta_direct: RotationDirect, outlet_dmain_stlines: ImpStreamlinesDict
-    ):
+    ) -> None:
         """
         Convert outlet domain streamline coordinates at mid point from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write
@@ -263,19 +265,14 @@ class BREPModelling:
         self.brep_params["splines"]["stlines"]["outlet_dmain"] = []
         outlet_dmain = self.brep_params["splines"]["stlines"]["outlet_dmain"]
         for span_frac, vals in outlet_dmain_stlines.items():
-            outlet_dmain.append(
-                [
-                    CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                        x=outlet_dmain_stlines[span_frac]["x_arr"],
-                        r=outlet_dmain_stlines[span_frac]["r_arr"],
-                        theta=theta_direct
-                        * outlet_dmain_stlines[span_frac]["theta_mid_arr"],
-                    )
-                ]
+            stline = CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                x=outlet_dmain_stlines[span_frac]["x_arr"],
+                r=outlet_dmain_stlines[span_frac]["r_arr"],
+                theta=theta_direct * outlet_dmain_stlines[span_frac]["theta_mid_arr"],
             )
-        return
+            outlet_dmain.append([stline])
 
-    def end_wall_surfaces(self):
+    def end_wall_surfaces(self) -> None:
         """
         Revolve all end wall splines around the z axis that is stored in
         self.brep_params.
@@ -297,9 +294,8 @@ class BREPModelling:
         for key, spline in self.brep_params["splines"]["end_walls"].items():
             name = name_pairs.get(key, key)  # Fall back to key itself
             self._end_wall(name, spline)
-        return self.end_walls_surfs
 
-    def _end_wall(self, surf_name: str, spline_coords: Coords3D):
+    def _end_wall(self, surf_name: str, spline_coords: Coords3D) -> None:
         """
         Build the end wall by revolving the mid spline around the Z-axis,
         the surface and its four conners will be stored in self.periodic_passage.
@@ -336,23 +332,33 @@ class BREPModelling:
             "vertices": vertices,
         }
 
-    def blade_surfaces(self):
+    def blade_surfaces(self) -> None:
+        """Create blade's SS and PS and label it's corners for reference."""
+        SS, PS = self._blade_SS_PS()
+        LE_at_hub, TE_at_hub, LE_at_tip, TE_at_tip = self._blade_SS_corners()
+
+        self.periodic_passage["blade_surfs"] = {
+            "SS": SS,
+            "PS": PS,
+            "LE_at_hub": LE_at_hub,
+            "TE_at_hub": TE_at_hub,
+            "LE_at_tip": LE_at_tip,
+            "TE_at_tip": TE_at_tip,
+        }
+
+    def _blade_SS_PS(self) -> tuple[Shell, Shell]:
+        """Create the blade's SS and PS by lofting all blade profiles create spanwise."""
         blade_splines = self.brep_params["splines"]["blade_surfs"]
 
         SS_spline_list = []
         PS_spline_list = []
-        for key, value in blade_splines.items():
-            SS_spline = blade_splines[key]["SS"]
-            PS_spline = blade_splines[key]["PS"]
+        for span_frac, _ in blade_splines.items():
+            SS_spline = blade_splines[span_frac]["SS"]
+            PS_spline = blade_splines[span_frac]["PS"]
             SS_pts_list = self._convert_to_point_list(SS_spline)
             PS_pts_list = self._convert_to_point_list(PS_spline)
             SS_spline_list.append(Spline(*SS_pts_list))
             PS_spline_list.append(Spline(*PS_pts_list))
-
-        print(SS_spline_list[0] @ 0)  # LE at hub
-        print(SS_spline_list[-1] @ 0)  # LE at tip
-        print(SS_spline_list[0] @ 1)  # TE at hub
-        print(SS_spline_list[-1] @ 1)  # TE at tip
 
         # Blade surface
         SS = self._create_surface(SS_spline_list)
@@ -360,21 +366,30 @@ class BREPModelling:
         SS.label = "SS"
         PS.label = "PS"
 
+        return SS, PS
+
+    def _blade_SS_corners(self) -> tuple[Vertex, Vertex, Vertex, Vertex]:
+        """
+        Create vertices on all four corners of the blade SS using the first
+        and final points on the SS splines at hub and tip.
+        """
+
         def _blade_surface_point(
             pt_name: Literal["LE_at_hub", "TE_at_hub", "LE_at_tip", "TE_at_tip"],
-        ):
-            pts = {
+        ) -> Vertex:
+            blade_surfs = self.brep_params["splines"]["blade_surfs"]
+            pointers = {
                 "LE_at_hub": ["0", 0],
                 "TE_at_hub": ["0", -1],
                 "LE_at_tip": ["1", 0],
                 "TE_at_tip": ["1", -1],
             }
-            span_frac = pts[pt_name][0]
-            pt_idx = pts[pt_name][1]
+            span_frac = pointers[pt_name][0]
+            pt_idx = pointers[pt_name][1]
 
             pt = []
-            for i in self.brep_params["splines"]["blade_surfs"][span_frac]["SS"]:
-                pt.append(i[pt_idx] * self.scale)
+            for spline in blade_surfs[span_frac]["SS"]:
+                pt.append(spline[pt_idx] * self.scale)
             vertex = Vertex(pt[0], pt[1], pt[2])
             vertex.label = pt_name
             return vertex
@@ -385,18 +400,13 @@ class BREPModelling:
         LE_at_tip = _blade_surface_point("LE_at_tip")
         TE_at_tip = _blade_surface_point("TE_at_tip")
 
-        self.periodic_passage["blade_surfs"] = {
-            "SS": SS,
-            "PS": PS,
-            "LE_at_hub": LE_at_hub,
-            "TE_at_hub": TE_at_hub,
-            "LE_at_tip": LE_at_tip,
-            "TE_at_tip": TE_at_tip,
-        }
-        return SS, PS
+        return LE_at_hub, TE_at_hub, LE_at_tip, TE_at_tip
 
-    def inlet_domain_faces(self):
-        """Using the inlet domain streamlines to construct the faces."""
+    def inlet_domain_faces(self) -> None:
+        """
+        Using the inlet domain streamlines to construct the passage faces,
+        and use end wall edges for the shroud faces.
+        """
         arcs_tip_surf = self._get_leading_trailing_arcs("inlet_tip_surf")
         arcs_shroud_wall = self._get_leading_trailing_arcs("inlet_shroud_wall")
 
@@ -420,13 +430,17 @@ class BREPModelling:
         shroud_inlet_face.label = "shroud_inlet_face"
         shroud_outlet_face.label = "shroud_outlet_face"
 
-        self.periodic_passage["inlet_dmain"]["inlet_face"] = inlet_face
-        self.periodic_passage["inlet_dmain"]["outlet_face"] = outlet_face
-        self.periodic_passage["inlet_dmain"]["shroud_inlet_face"] = shroud_inlet_face
-        self.periodic_passage["inlet_dmain"]["shroud_outlet_face"] = shroud_outlet_face
+        inlet_dmain = self.periodic_passage["inlet_dmain"]
+        inlet_dmain["inlet_face"] = inlet_face
+        inlet_dmain["outlet_face"] = outlet_face
+        inlet_dmain["shroud_inlet_face"] = shroud_inlet_face
+        inlet_dmain["shroud_outlet_face"] = shroud_outlet_face
 
-    def outlet_domain_faces(self):
-        """Using the inlet domain streamlines to construct the faces."""
+    def outlet_domain_faces(self) -> None:
+        """
+        Using the outlet domain streamlines to construct the faces,
+        and use the end wall edges for the shroud faces.
+        """
         arcs_tip_surf = self._get_leading_trailing_arcs("outlet_tip_surf")
         arcs_shroud_wall = self._get_leading_trailing_arcs("outlet_shroud_wall")
 
@@ -450,14 +464,15 @@ class BREPModelling:
         shroud_inlet_face.label = "shroud_inlet_face"
         shroud_outlet_face.label = "shroud_outlet_face"
 
-        self.periodic_passage["outlet_dmain"]["inlet_face"] = inlet_face
-        self.periodic_passage["outlet_dmain"]["outlet_face"] = outlet_face
-        self.periodic_passage["outlet_dmain"]["shroud_inlet_face"] = shroud_inlet_face
-        self.periodic_passage["outlet_dmain"]["shroud_outlet_face"] = shroud_outlet_face
+        outlet_dmain = self.periodic_passage["outlet_dmain"]
+        outlet_dmain["inlet_face"] = inlet_face
+        outlet_dmain["outlet_face"] = outlet_face
+        outlet_dmain["shroud_inlet_face"] = shroud_inlet_face
+        outlet_dmain["shroud_outlet_face"] = shroud_outlet_face
 
     def _get_surface_from_streamlines(
         self, dmain: Literal["inlet_dmain", "outlet_dmain"], idx: Literal[0, 1]
-    ):
+    ) -> Shell:
         """
         Create a spline from every first/final points on the streamlines, then
         revolve it around the Z-axis to get the surface.
@@ -478,8 +493,8 @@ class BREPModelling:
         return self._get_surface_revolved_spline_both_sides(spline)
 
     def _get_surface_revolved_spline_both_sides(
-        self, spline, rad: float | None = None, axis=Axis.Z
-    ):
+        self, spline: Spline, rad: float | None = None, axis=Axis.Z
+    ) -> Shell:
         """
         Rotate the spline in the negative direction then revolves it to the
         positive direction twice that degrees, which is equivalent to rotating
@@ -492,15 +507,31 @@ class BREPModelling:
         start = spline.rotate(axis, -deg)
         return Shell.revolve(start, deg * 2, axis)
 
-    def _get_leading_trailing_arcs(self, surf_name: str):
-        vertices = self.periodic_passage["end_walls"][surf_name]["vertices"]
-        surf = self.periodic_passage["end_walls"][surf_name]["surf"]
+    def _get_leading_trailing_arcs(self, surf_name: str) -> tuple[Edge, Edge]:
+        end_walls = self.periodic_passage["end_walls"]
+        vertices = end_walls[surf_name]["vertices"]
+        surf = end_walls[surf_name]["surf"]
 
         arc_leading = self._get_edge(surf, vertices[0], vertices[2])
         arc_trailing = self._get_edge(surf, vertices[1], vertices[3])
         return arc_leading, arc_trailing
 
-    def _get_edge(self, surf, vertex1, vertex2, toler: float = 1e-6):
+    def _get_edge(
+        self, surf: Shell, vertex1: Vertex, vertex2: Vertex, toler: float = 1e-6
+    ) -> Edge:
+        """
+        Get surface edge that starts and ends from the two given
+        reference vertices within a set tolerance.
+
+        Parameters
+        ----------
+        surf:    Target surface.
+        vertex1: Reference vertex point.
+        vertex2: Reference vertex point.
+        toler:   Set tolerance as the reference vertices might not be
+                 located exactly on the edge.
+        """
+        # Convert vertex to point
         pt1, pt2 = (
             Vector(vertex1.X, vertex1.Y, vertex1.Z),
             Vector(vertex2.X, vertex2.Y, vertex2.Z),
@@ -532,7 +563,8 @@ class BREPModelling:
             )
         return pts_list
 
-    def _create_surface(self, splines):
+    def _create_surface(self, splines: list[Spline]) -> Shell:
+        """Create a surface across all provided splines."""
         wires = []
         for spline in splines:
             wire = Wire(spline)
@@ -540,74 +572,55 @@ class BREPModelling:
 
         return Shell.make_loft(wires, ruled=False)
 
-    def periodic_passage_with_labels(self):
-        # self.periodic_passage = (
-        #     list(self.end_walls_surfs)
-        #     + list(self.blade_surfs)
-        #     + list(self.end_walls_pts)
-        # )
-        return
-
-    # def build_periodic_passage(self):
-    #     self._passage_surfs = list(self.end_walls_surfs) + list(self.blade_surfs)
-
-    # def full_impeller_surfaces(self, n_blades: int):
-    #     pitch = 360 / n_blades
-    #     copies = []
-    #     for n in range(n_blades):
-    #         for s in self._passage_surfs:
-    #             c = copy.copy(s).rotate(Axis.Z, n * pitch)
-    #             copies.append(c)
-    #     self.full_imp_surfs = Compound(children=copies, label="full_impeller")
-
-    def show_periodic_passage(self):
+    def assemble_periodic_passage(
+        self, inlet_dmain_faces: bool = True, outlet_dmain_faces: bool = True
+    ) -> Compound:
+        """Combine created component for the periodic passage."""
         groups = []
 
-        # Group end walls
+        groups.extend(self._get_end_walls())
+        groups.append(self._get_blade_surfaces())
+
+        if inlet_dmain_faces:
+            groups.append(self._get_domain_faces("inlet_dmain"))
+
+        if outlet_dmain_faces:
+            groups.append(self._get_domain_faces("outlet_dmain"))
+
+        return Compound(children=groups, label="periodic_passage")
+
+    def _get_end_walls(self) -> list[Compound]:
+        groups = []
         for name, vals in self.periodic_passage["end_walls"].items():
             group = Compound(children=[vals["surf"], *vals["vertices"]], label=name)
             groups.append(group)
+        return groups
 
-        # Group blade surfaces
-        blade_surfs = []
+    def _get_blade_surfaces(self) -> Compound:
+        surfs = []
         for name, surf in self.periodic_passage["blade_surfs"].items():
-            blade_surfs.append(surf)
-        blade_surfs_group = Compound(children=blade_surfs, label="blade_surfs")
-        groups.append(blade_surfs_group)
+            surfs.append(surf)
+        return Compound(children=surfs, label="blade_surfs")
 
-        # Group inlet domain faces
-        inlet_dmain_faces = []
-        for name, face in self.periodic_passage["inlet_dmain"].items():
-            inlet_dmain_faces.append(face)
-        inlet_dmain_group = Compound(
-            children=inlet_dmain_faces, label="inlet_dmain_faces"
-        )
-        groups.append(inlet_dmain_group)
+    def _get_domain_faces(
+        self, dmain: Literal["inlet_dmain", "outlet_dmain"]
+    ) -> Compound:
+        faces = []
+        for name, face in self.periodic_passage[dmain].items():
+            faces.append(face)
+        return Compound(children=faces, label=f"{dmain}_faces")
 
-        # Group outlet domain faces
-        outlet_dmain_faces = []
-        for name, face in self.periodic_passage["outlet_dmain"].items():
-            outlet_dmain_faces.append(face)
-        outlet_dmain_group = Compound(
-            children=outlet_dmain_faces, label="outlet_dmain_faces"
-        )
-        groups.append(outlet_dmain_group)
+    def full_impeller_surfaces(self, n_blades: int, periodic_passage: list[Compound]):
+        pitch = 360 / n_blades
+        copies = []
+        for n in range(n_blades):
+            for s in periodic_passage:
+                c = copy.copy(s).rotate(Axis.Z, n * pitch)
+                copies.append(c)
+        return Compound(children=copies, label="full_impeller")
 
+    def show_component(self, groups):
         show(groups)
 
-    # def show_full_impeller(self):
-    #     if self.full_imp_surfs:
-    #         show(self.full_imp_surfs)
-
-    def export_periodic_passage(self, file_name: str = "periodic_passage.step"):
-        passage = Compound(children=self.periodic_passage, label="periodic_passage")
-        export_step(passage, file_name)
-
-    def export_full_impeller(self, blades, file_name: str = "full_impeller.step"):
-        blade_compounds = []
-        for n, surfs in blades.items():
-            blade_compounds.append(
-                Compound(children=list(surfs.values()), label=f"blade_{n}")
-            )
-        full_imp = Compound(children=blade_compounds, label="full_impeller")
-        export_step(full_imp, file_name)
+    def export_component(self, components: list[Compound], file_name: str):
+        export_step(components, file_name)
