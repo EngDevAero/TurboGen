@@ -116,6 +116,7 @@ brep_modelling.end_wall_surfaces()
 brep_modelling.blade_surfaces()
 brep_modelling.inlet_domain_faces()
 brep_modelling.outlet_domain_faces()
+brep_modelling.periodic_faces()
 periodic_passage = brep_modelling.assemble_periodic_passage(
     # inlet_dmain_faces=False, outlet_dmain_faces=False
 )

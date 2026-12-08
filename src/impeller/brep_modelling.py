@@ -26,6 +26,7 @@ from src.helpers import CoordinateConverter
 from src.helpers.constants import (
     BREPParams,
     Coords3D,
+    EndWallCornerLabel,
     ImpBdaryDmainDict,
     ImpDesignVals,
     ImpStreamlinesDict,
@@ -70,6 +71,7 @@ class BREPModelling:
             "blade_surfs": {},
             "inlet_dmain": {},
             "outlet_dmain": {},
+            "periodic_faces": {},
         }
 
     def load_splines(
@@ -492,6 +494,193 @@ class BREPModelling:
         spline = Spline(*pts)
         return self._get_surface_revolved_spline_both_sides(spline)
 
+    def periodic_faces(self):
+        """
+        Create all periodic faces of the single blade passage by first creating
+        all periodic faces one side, then rotate the copy of those faces around
+        the Z-axis for the other side.
+        """
+        # All periodic faces on one side
+        faces = [
+            self._get_periodic_face("inlet_dmain", "main_passage"),
+            self._get_periodic_face("blade_pass_dmain", "main_passage"),
+            self._get_periodic_face("outlet_dmain", "main_passage"),
+            self._get_periodic_face("inlet_dmain", "shroud_passage"),
+            self._get_periodic_face("blade_pass_dmain", "shroud_passage"),
+            self._get_periodic_face("outlet_dmain", "shroud_passage"),
+        ]
+
+        labels = [
+            "inlet_dmain_periodic_face",
+            "blade_dmain_periodic_face",
+            "outlet_dmain_periodic_face",
+            "shroud_inlet_dmain_periodic_face",
+            "shroud_blade_dmain_periodic_face",
+            "shroud_outlet_dmain_periodic_face",
+        ]
+
+        if len(faces) != len(labels):
+            raise ValueError(
+                "The list of periodic faces does not match the "
+                "resolution of the list of labels "
+            )
+
+        for i in range(len(faces)):
+            periodic_faces = self.periodic_passage["periodic_faces"]
+            d_theta = self.d_periodic * 2
+
+            face1 = faces[i]
+            face2 = self._rotate_surface_copy(surf=face1, rad=d_theta)
+            face1.label = f"{labels[i]}_1"
+            face2.label = f"{labels[i]}_2"
+
+            # Store faces on both sides
+            periodic_faces.update({f"{labels[i]}_1": face1})
+            periodic_faces.update({f"{labels[i]}_2": face2})
+
+    def _get_periodic_face(
+        self,
+        dmain: Literal["inlet_dmain", "blade_pass_dmain", "outlet_dmain"],
+        sect: Literal["main_passage", "shroud_passage"],
+    ) -> Face:
+        """
+        Retrieves all four the edges from relevant create surfaces that would
+        surround the face, and from the edges, create the face by lofting.
+
+        Parameters
+        ----------
+        dmain: Select the domain which the periodic face is in.
+        sect:  Select the passage which the periodic face is in.
+        """
+
+        def _get_edge_from_wall(end_wall):
+            """
+            Find the two vertices at the start and end of the surface edge
+            by matching labels.
+
+            Only applicable for end walls.
+            """
+            surf = end_wall["surf"]
+
+            vertices = []
+            for vertex in end_wall["vertices"]:
+                # One side only
+                if vertex.label in ("corner_inlet_1", "corner_outlet_1"):
+                    vertices.append(vertex)
+
+            return self._get_edge(surf, vertices[0], vertices[1])
+
+        # Retrieve created end walls in the selected domain
+        hub_wall_label, tip_surf_label, shroud_wall_label = (
+            self._get_domain_walls_labels(dmain)
+        )
+        hub_wall = self.periodic_passage["end_walls"][hub_wall_label]
+        tip_surf = self.periodic_passage["end_walls"][tip_surf_label]
+        shroud_wall = self.periodic_passage["end_walls"][shroud_wall_label]
+
+        if dmain == "blade_pass_dmain":
+            # 'blade_pass_dmain' does not have it's own inlet/outlet
+            # faces, use inlet/outlet domain faces instead.
+            dmain1 = "inlet_dmain"
+            dmain2 = "outlet_dmain"
+            if sect == "shroud_passage":
+                face1 = "shroud_outlet_face"
+                face2 = "shroud_inlet_face"
+            else:
+                face1 = "outlet_face"
+                face2 = "inlet_face"
+        else:
+            dmain1 = dmain
+            dmain2 = dmain
+            if sect == "shroud_passage":
+                face1 = "shroud_inlet_face"
+                face2 = "shroud_outlet_face"
+            else:
+                face1 = "inlet_face"
+                face2 = "outlet_face"
+
+        # Get end walls edges
+        if sect == "shroud_passage":
+            edge1 = _get_edge_from_wall(tip_surf)
+            edge3 = _get_edge_from_wall(shroud_wall)
+        else:
+            edge1 = _get_edge_from_wall(hub_wall)
+            edge3 = _get_edge_from_wall(tip_surf)
+
+        # Get face edges
+        edge2 = self._get_face_edge(dmain1, face1)
+        edge4 = self._get_face_edge(dmain2, face2)
+
+        return Face.make_surface([edge1, edge2, edge3, edge4])
+
+    def _get_domain_walls_labels(
+        self, dmain: Literal["inlet_dmain", "blade_pass_dmain", "outlet_dmain"]
+    ) -> tuple[str, str, str]:
+        """Point to the correct end wall labels."""
+        dmain_pointer = {
+            "inlet_dmain": [
+                "inlet_hub_wall",
+                "inlet_tip_surf",
+                "inlet_shroud_wall",
+            ],
+            "blade_pass_dmain": [
+                "hub_wall",
+                "tip_surf",
+                "shroud_wall",
+            ],
+            "outlet_dmain": [
+                "outlet_hub_wall",
+                "outlet_tip_surf",
+                "outlet_shroud_wall",
+            ],
+        }
+        dmain_strs = dmain_pointer[dmain]
+        return dmain_strs[0], dmain_strs[1], dmain_strs[2]
+
+    def _get_face_edge(
+        self,
+        dmain: Literal["inlet_dmain", "outlet_dmain"],
+        face: Literal[
+            "inlet_face", "outlet_face", "shroud_inlet_face", "shroud_outlet_face"
+        ],
+    ):
+        """
+        From the two end wall surrounding the inlet/outlet face, retrieve a vertex
+        per end wall to get the edge of the face.
+
+        Parameters
+        ----------
+        dmain: Select the domain which the edge is in.
+        face:  Select the inlet/outlet face which the edge is in.
+        """
+        hub_wall, tip_surf, shroud_wall = self._get_domain_walls_labels(dmain)
+
+        # Point to the correct label combinations
+        label_pointer = {
+            "inlet_face": [hub_wall, tip_surf, "corner_inlet_1"],
+            "outlet_face": [hub_wall, tip_surf, "corner_outlet_1"],
+            "shroud_inlet_face": [tip_surf, shroud_wall, "corner_inlet_1"],
+            "shroud_outlet_face": [tip_surf, shroud_wall, "corner_outlet_1"],
+        }
+        labels = label_pointer[face]
+        surf1 = labels[0]
+        surf2 = labels[1]
+        vertex_label: EndWallCornerLabel = labels[2]
+
+        def _get_vertex_from_end_wall(surf: str, vertex_label: EndWallCornerLabel):
+            """Retrieve the created vertex on a surface."""
+            end_wall = self.periodic_passage["end_walls"][surf]
+
+            for vertex in end_wall["vertices"]:
+                if vertex.label == vertex_label:
+                    return vertex
+
+        return self._get_edge(
+            self.periodic_passage[dmain][face],
+            _get_vertex_from_end_wall(surf1, vertex_label),
+            _get_vertex_from_end_wall(surf2, vertex_label),
+        )
+
     def _get_surface_revolved_spline_both_sides(
         self, spline: Spline, rad: float | None = None, axis=Axis.Z
     ) -> Shell:
@@ -544,6 +733,7 @@ class BREPModelling:
             # not matter.
             forward = (pt_s - pt1).length < toler and (pt_e - pt2).length < toler
             backward = (pt_s - pt2).length < toler and (pt_e - pt1).length < toler
+
             if forward or backward:
                 return edge
 
@@ -573,7 +763,10 @@ class BREPModelling:
         return Shell.make_loft(wires, ruled=False)
 
     def assemble_periodic_passage(
-        self, inlet_dmain_faces: bool = True, outlet_dmain_faces: bool = True
+        self,
+        inlet_dmain_faces: bool = True,
+        outlet_dmain_faces: bool = True,
+        periodic_faces: bool = True,
     ) -> Compound:
         """Combine created component for the periodic passage."""
         groups = []
@@ -586,6 +779,9 @@ class BREPModelling:
 
         if outlet_dmain_faces:
             groups.append(self._get_domain_faces("outlet_dmain"))
+
+        if periodic_faces:
+            groups.append(self._get_domain_periodic_faces())
 
         return Compound(children=groups, label="periodic_passage")
 
@@ -610,13 +806,19 @@ class BREPModelling:
             faces.append(face)
         return Compound(children=faces, label=f"{dmain}_faces")
 
+    def _get_domain_periodic_faces(self) -> Compound:
+        faces = []
+        for name, face in self.periodic_passage["periodic_faces"].items():
+            faces.append(face)
+        return Compound(children=faces, label=f"periodic_faces")
+
     def full_impeller_surfaces(self, n_blades: int, periodic_passage: list[Compound]):
-        pitch = 360 / n_blades
+        pitch = np.radians(360 / n_blades)
         copies = []
         for n in range(n_blades):
             for s in periodic_passage:
                 c = copy.copy(s).rotate(Axis.Z, n * pitch)
-                copies.append(c)
+                copies.append(self._rotate_surface_copy(surf=s, rad=n * pitch))
         return Compound(children=copies, label="full_impeller")
 
     def show_component(self, groups):
@@ -624,3 +826,7 @@ class BREPModelling:
 
     def export_component(self, components: list[Compound], file_name: str):
         export_step(components, file_name)
+
+    def _rotate_surface_copy(self, surf, rad):
+        """Copy and rotate a surface around the Z-axis with a specified angle."""
+        return copy.copy(surf).rotate(Axis.Z, np.degrees(rad))

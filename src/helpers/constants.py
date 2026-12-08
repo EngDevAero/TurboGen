@@ -5,7 +5,7 @@ DO NOT IMPORT ANY LOCAL MODULES INTO THIS FILE.
 """
 
 from dataclasses import dataclass
-from typing import Any, Literal, TypedDict, TypeVar, Optional, Callable
+from typing import Any, Literal, TypeAlias, TypedDict, TypeVar, Optional, Callable
 
 import numpy as np
 from numpy.linalg import matrix_power
@@ -46,6 +46,10 @@ Coords3D = tuple[FloatOrArray, FloatOrArray, FloatOrArray]
 Figure3D = Figure
 AxesFigure3D = Axes3D
 FigComponents3D = tuple[Figure3D, AxesFigure3D]
+
+EndWallCornerLabel: TypeAlias = Literal[
+    "corner_inlet_1", "corner_outlet_1", "corner_inlet_2", "corner_outlet_2"
+]
 
 
 class CurveSettings(TypedDict):
