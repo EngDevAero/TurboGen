@@ -7,6 +7,7 @@ from build123d import (
     Spline,
     BuildLine,
     Shell,
+    Solid,
     Wire,
     Edge,
     export_step,
@@ -15,6 +16,7 @@ from build123d import (
     Vertex,
     Vector,
     Polyline,
+    Pos,
     Face,
 )
 from ocp_viewer import show
@@ -53,10 +55,15 @@ class BREPModelling:
     """
 
     def __init__(
-        self, imp_design_vals: ImpDesignVals, d_periodic: float, scale: float = 1000
+        self,
+        imp_design_vals: ImpDesignVals,
+        d_periodic: float,
+        theta_direct: RotationDirect,
+        scale: float = 1000,
     ):
         self.imp_design_vals = imp_design_vals
         self.d_periodic = d_periodic
+        self.theta_direct: RotationDirect = theta_direct
         self.scale = scale
 
         self.brep_params: BREPParams = {
@@ -76,7 +83,6 @@ class BREPModelling:
 
     def load_splines(
         self,
-        theta_direct: RotationDirect,
         blade_vals: ImpellerBladeDict,
         blade_pass_dmain_vals: ImpBdaryDmainDict,
         inlet_dmain_vals: ImpBdaryDmainDict,
@@ -90,30 +96,21 @@ class BREPModelling:
         and write it to self.brep_params.
         """
         # Blade surface
-        self._blade_splines(theta_direct)
+        self._blade_splines()
 
         # End walls
         self._blade_domain_end_wall_splines(
-            theta_direct=theta_direct,
             blade_vals=blade_vals,
             blade_pass_dmain_vals=blade_pass_dmain_vals,
         )
-        self._inlet_domain_end_wall_splines(
-            theta_direct=theta_direct, inlet_dmain_vals=inlet_dmain_vals
-        )
-        self._outlet_domain_end_wall_splines(
-            theta_direct=theta_direct, outlet_dmain_vals=outlet_dmain_vals
-        )
+        self._inlet_domain_end_wall_splines(inlet_dmain_vals=inlet_dmain_vals)
+        self._outlet_domain_end_wall_splines(outlet_dmain_vals=outlet_dmain_vals)
 
         # Inlet/Outlet domain strealines
-        self._inlet_domain_streamlines(
-            theta_direct=theta_direct, inlet_dmain_stlines=inlet_dmain_stlines
-        )
-        self._outlet_domain_streamlines(
-            theta_direct=theta_direct, outlet_dmain_stlines=outlet_dmain_stlines
-        )
+        self._inlet_domain_streamlines(inlet_dmain_stlines=inlet_dmain_stlines)
+        self._outlet_domain_streamlines(outlet_dmain_stlines=outlet_dmain_stlines)
 
-    def _blade_splines(self, theta_direct: RotationDirect) -> None:
+    def _blade_splines(self) -> None:
         """
         Convert all blade surface cylindrical coordinates to Cartesian coordinates
         at every specified span fraction and write to self.brep_params.
@@ -127,20 +124,19 @@ class BREPModelling:
                 CoordinateConverter.cylindrical_to_cartesian_coordinates(
                     x=self.imp_design_vals[key]["x_arr"],
                     r=self.imp_design_vals[key]["r_arr"],
-                    theta=theta_direct * self.imp_design_vals[key]["SS"],
+                    theta=self.theta_direct * self.imp_design_vals[key]["SS"],
                 )
             )
             blade_surfs[key]["PS"] = (
                 CoordinateConverter.cylindrical_to_cartesian_coordinates(
                     x=self.imp_design_vals[key]["x_arr"],
                     r=self.imp_design_vals[key]["r_arr"],
-                    theta=theta_direct * self.imp_design_vals[key]["PS"],
+                    theta=self.theta_direct * self.imp_design_vals[key]["PS"],
                 )
             )
 
     def _blade_domain_end_wall_splines(
         self,
-        theta_direct: RotationDirect,
         blade_vals: ImpellerBladeDict,
         blade_pass_dmain_vals: ImpBdaryDmainDict,
     ) -> None:
@@ -155,26 +151,26 @@ class BREPModelling:
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=blade_vals["0"]["x_arr"],
                 r=blade_vals["0"]["r_arr"],
-                theta=theta_direct * blade_vals["0"]["camber"],
+                theta=self.theta_direct * blade_vals["0"]["camber"],
             )
         )
         end_walls["tip_camber"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=blade_vals["1"]["x_arr"],
                 r=blade_vals["1"]["r_arr"],
-                theta=theta_direct * blade_vals["1"]["camber"],
+                theta=self.theta_direct * blade_vals["1"]["camber"],
             )
         )
         end_walls["shroud_camber"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=blade_pass_dmain_vals["shroud_wall"]["x_arr"],
                 r=blade_pass_dmain_vals["shroud_wall"]["r_arr"],
-                theta=theta_direct * blade_vals["1"]["camber"],
+                theta=self.theta_direct * blade_vals["1"]["camber"],
             )
         )
 
     def _inlet_domain_end_wall_splines(
-        self, theta_direct: RotationDirect, inlet_dmain_vals: ImpBdaryDmainDict
+        self, inlet_dmain_vals: ImpBdaryDmainDict
     ) -> None:
         """
         Convert inlet domain coordinates at mid point of the end walls from cylindrical
@@ -187,26 +183,26 @@ class BREPModelling:
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=inlet_dmain_vals["hub_wall"]["x_arr"],
                 r=inlet_dmain_vals["hub_wall"]["r_arr"],
-                theta=theta_direct * inlet_dmain_vals["hub_wall"]["mid_pt_arr"],
+                theta=self.theta_direct * inlet_dmain_vals["hub_wall"]["mid_pt_arr"],
             )
         )
         end_walls["inlet_tip_mid_sect"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=inlet_dmain_vals["tip_surf"]["x_arr"],
                 r=inlet_dmain_vals["tip_surf"]["r_arr"],
-                theta=theta_direct * inlet_dmain_vals["tip_surf"]["mid_pt_arr"],
+                theta=self.theta_direct * inlet_dmain_vals["tip_surf"]["mid_pt_arr"],
             )
         )
         end_walls["inlet_shroud_mid_sect"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=inlet_dmain_vals["shroud_wall"]["x_arr"],
                 r=inlet_dmain_vals["shroud_wall"]["r_arr"],
-                theta=theta_direct * inlet_dmain_vals["shroud_wall"]["mid_pt_arr"],
+                theta=self.theta_direct * inlet_dmain_vals["shroud_wall"]["mid_pt_arr"],
             )
         )
 
     def _outlet_domain_end_wall_splines(
-        self, theta_direct: RotationDirect, outlet_dmain_vals: ImpBdaryDmainDict
+        self, outlet_dmain_vals: ImpBdaryDmainDict
     ) -> None:
         """
         Convert outlet domain coordinates at mid point of the end walls from cylindrical
@@ -219,26 +215,27 @@ class BREPModelling:
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=outlet_dmain_vals["hub_wall"]["x_arr"],
                 r=outlet_dmain_vals["hub_wall"]["r_arr"],
-                theta=theta_direct * outlet_dmain_vals["hub_wall"]["mid_pt_arr"],
+                theta=self.theta_direct * outlet_dmain_vals["hub_wall"]["mid_pt_arr"],
             )
         )
         end_walls["outlet_tip_mid_sect"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=outlet_dmain_vals["tip_surf"]["x_arr"],
                 r=outlet_dmain_vals["tip_surf"]["r_arr"],
-                theta=theta_direct * outlet_dmain_vals["tip_surf"]["mid_pt_arr"],
+                theta=self.theta_direct * outlet_dmain_vals["tip_surf"]["mid_pt_arr"],
             )
         )
         end_walls["outlet_shroud_mid_sect"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=outlet_dmain_vals["shroud_wall"]["x_arr"],
                 r=outlet_dmain_vals["shroud_wall"]["r_arr"],
-                theta=theta_direct * outlet_dmain_vals["shroud_wall"]["mid_pt_arr"],
+                theta=self.theta_direct
+                * outlet_dmain_vals["shroud_wall"]["mid_pt_arr"],
             )
         )
 
     def _inlet_domain_streamlines(
-        self, theta_direct: RotationDirect, inlet_dmain_stlines: ImpStreamlinesDict
+        self, inlet_dmain_stlines: ImpStreamlinesDict
     ) -> None:
         """
         Convert inlet domain streamline coordinates at mid point from cylindrical
@@ -252,12 +249,13 @@ class BREPModelling:
             stline = CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=inlet_dmain_stlines[span_frac]["x_arr"],
                 r=inlet_dmain_stlines[span_frac]["r_arr"],
-                theta=theta_direct * inlet_dmain_stlines[span_frac]["theta_mid_arr"],
+                theta=self.theta_direct
+                * inlet_dmain_stlines[span_frac]["theta_mid_arr"],
             )
             inlet_dmain.append([stline])
 
     def _outlet_domain_streamlines(
-        self, theta_direct: RotationDirect, outlet_dmain_stlines: ImpStreamlinesDict
+        self, outlet_dmain_stlines: ImpStreamlinesDict
     ) -> None:
         """
         Convert outlet domain streamline coordinates at mid point from cylindrical
@@ -270,7 +268,8 @@ class BREPModelling:
             stline = CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=outlet_dmain_stlines[span_frac]["x_arr"],
                 r=outlet_dmain_stlines[span_frac]["r_arr"],
-                theta=theta_direct * outlet_dmain_stlines[span_frac]["theta_mid_arr"],
+                theta=self.theta_direct
+                * outlet_dmain_stlines[span_frac]["theta_mid_arr"],
             )
             outlet_dmain.append([stline])
 
@@ -296,6 +295,8 @@ class BREPModelling:
         for key, spline in self.brep_params["splines"]["end_walls"].items():
             name = name_pairs.get(key, key)  # Fall back to key itself
             self._end_wall(name, spline)
+
+        self._trim_hub_wall()
 
     def _end_wall(self, surf_name: str, spline_coords: Coords3D) -> None:
         """
@@ -333,6 +334,50 @@ class BREPModelling:
             "surf": surf,
             "vertices": vertices,
         }
+
+    def _trim_hub_wall(self) -> None:
+        """
+        Create a temporary blade profile at hub and use it to trim out the
+        surface that is overlapped with it on the hub wall.
+        """
+        hub_wall = self.periodic_passage["end_walls"]["hub_wall"]
+        surf = hub_wall["surf"]
+
+        for key, value in self.imp_design_vals.items():
+            if key != "0":
+                continue
+
+            # Temporary blade profile at hub for cutting
+            SS = CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                x=self.imp_design_vals[key]["x_arr"],
+                r=self.imp_design_vals[key]["r_arr"],
+                theta=self.theta_direct * self.imp_design_vals[key]["SS"],
+            )
+            PS = CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                x=self.imp_design_vals[key]["x_arr"],
+                r=self.imp_design_vals[key]["r_arr"],
+                theta=self.theta_direct * self.imp_design_vals[key]["PS"],
+            )
+            SS_pts_list = self._convert_to_point_list(SS)
+            PS_pts_list = self._convert_to_point_list(PS)
+            SS_spline = Spline(SS_pts_list)
+            PS_spline = Spline(PS_pts_list)
+            blade_profile = self._create_surface(splines=[SS_spline, PS_spline])
+
+            # Cutter
+            footprint = blade_profile.faces()[0]
+            mid = footprint.center()
+            radial = Vector(mid.X, mid.Y, 0).normalized()
+            axial = Vector(0, 0, 1)
+            direct = (radial-axial).normalized() * 1  # 1mm for both directions
+            cutter = Solid.extrude(Pos(-direct / 2) * footprint, direct)
+
+            # Update surface
+            trimmed = hub_wall["surf"] - cutter
+            trimmed.label = "hub_wall"
+            hub_wall["surf"] = trimmed
+
+        return
 
     def blade_surfaces(self) -> None:
         """Create blade's SS and PS and label it's corners for reference."""

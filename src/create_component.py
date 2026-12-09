@@ -85,9 +85,10 @@ imp_design.plot_meridional_profiles(hooks=hooks)
 imp_design.plot_angle_distribution(0.5, hooks=hooks)
 imp_design.plot_blade_profile(0.5, hooks=hooks)
 imp_gen.plot_spline_spanwise(res=imp_design.res, hooks=hooks)
-imp_gen.plot_impeller(axes_lim, single_passage=True, hooks=hooks)
+imp_gen.plot_impeller(axes_lim, linewidth=1, single_passage=True, hooks=hooks)
 imp_gen.plot_impeller(
     axes_lim,
+    linewidth=1,
     shroud_wall=False,
     inlet_shroud_wall=False,
     outlet_shroud_wall=False,
@@ -102,9 +103,9 @@ imp_gen.plot_impeller(
 brep_modelling = BREPModelling(
     imp_design_vals=imp_gen.imp_design_vals,
     d_periodic=imp_design.d_periodic,
+    theta_direct=theta_direct
 )
 brep_modelling.load_splines(
-    theta_direct,
     imp_design.blade_vals,
     imp_design.blade_pass_dmain_vals,
     imp_design.inlet_dmain_vals,

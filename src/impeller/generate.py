@@ -948,6 +948,7 @@ class ImpellerGeneration:
         rcount: float = 10,
         ccount: float = 10,
         single_passage: bool = False,
+        linewidth: float = 0.5,
         # --- Inlet/Outlet surfaces ---
         inlet_in_surf: bool = False,
         inlet_out_surf: bool = False,
@@ -1029,6 +1030,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_in_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=inlet_outlet_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1037,6 +1039,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_out_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=inlet_outlet_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1045,6 +1048,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_in_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=inlet_outlet_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1053,6 +1057,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_out_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=inlet_outlet_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1063,6 +1068,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_inlet_in_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=inlet_outlet_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1071,6 +1077,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_inlet_out_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=inlet_outlet_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1079,6 +1086,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_outlet_in_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=inlet_outlet_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1087,6 +1095,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_outlet_out_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=inlet_outlet_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1097,6 +1106,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["SS"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=blade_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1105,6 +1115,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["PS"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=blade_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1115,6 +1126,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["tip_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=tip_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1123,6 +1135,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_tip_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=tip_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1131,6 +1144,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_tip_surf"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=tip_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1141,6 +1155,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_hub_wall"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=wall_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1149,6 +1164,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["hub_wall"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=wall_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1157,6 +1173,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_hub_wall"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=wall_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1167,6 +1184,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_shroud_wall"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=wall_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1175,6 +1193,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_wall"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=wall_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1183,6 +1202,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_shroud_wall"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=wall_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1193,6 +1213,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_periodic_low"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1201,6 +1222,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["periodic_low"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1209,6 +1231,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_periodic_low"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1219,6 +1242,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_periodic_high"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1227,6 +1251,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["periodic_high"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1235,6 +1260,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_periodic_high"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1245,6 +1271,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_shroud_periodic_low"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1253,6 +1280,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_periodic_low"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1261,6 +1289,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_shroud_periodic_low"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1271,6 +1300,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["inlet_shroud_periodic_high"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1279,6 +1309,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["shroud_periodic_high"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
@@ -1287,6 +1318,7 @@ class ImpellerGeneration:
                 BladePlots3D.plot_surface(
                     cart_coords_3d=self.imp_3d[str(n)]["outlet_shroud_periodic_high"],
                     ax=ax,
+                    linewidth=linewidth,
                     color=periodic_surf_color,
                     rcount=rcount,
                     ccount=ccount,
