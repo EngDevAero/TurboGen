@@ -103,7 +103,7 @@ imp_gen.plot_impeller(
 brep_modelling = BREPModelling(
     imp_design_vals=imp_gen.imp_design_vals,
     d_periodic=imp_design.d_periodic,
-    theta_direct=theta_direct
+    theta_direct=theta_direct,
 )
 brep_modelling.load_splines(
     imp_design.blade_vals,
@@ -112,16 +112,24 @@ brep_modelling.load_splines(
     imp_design.outlet_dmain_vals,
     imp_design.inlet_dmain_stlines,
     imp_design.outlet_dmain_stlines,
+    hooks=hooks,
 )
-brep_modelling.end_wall_surfaces()
-brep_modelling.blade_surfaces()
-brep_modelling.inlet_domain_faces()
-brep_modelling.outlet_domain_faces()
-brep_modelling.periodic_faces()
-periodic_passage = brep_modelling.assemble_periodic_passage(
-    # inlet_dmain_faces=False, outlet_dmain_faces=False
-)
+
+brep_modelling.end_wall_surfaces(hooks=hooks)
+brep_modelling.blade_surfaces(hooks=hooks)
+brep_modelling.inlet_domain_faces(hooks=hooks)
+brep_modelling.outlet_domain_faces(hooks=hooks)
+brep_modelling.periodic_faces(hooks=hooks)
+
+brep_modelling.shroud_inlet_domain_solid(hooks=hooks)
+brep_modelling.shroud_outlet_domain_solid(hooks=hooks)
+brep_modelling.shroud_blade_passage_domain_solid(hooks=hooks)
+brep_modelling.main_passage_domain_solid(hooks=hooks)
+solids = brep_modelling.group_all_solids(hooks=hooks)
+
 # full_imp = brep_modelling.full_impeller_surfaces(n_blades, periodic_passage)
-brep_modelling.show_component(periodic_passage)
+brep_modelling.show_component(solids)
 # brep_modelling.show_component(full_imp)
-# brep_modelling.export_component(periodic_passage, "periodic_passage.step")
+# brep_modelling.export_component(faces, "periodic_passage.step")
+# brep_modelling.export_component(solids, "periodic_passage.step")
+# brep_modelling.export_for_mesh("periodic_passage.step", hooks=hooks)

@@ -18,6 +18,7 @@ from build123d import (
     Polyline,
     Pos,
     Face,
+    loft,
 )
 from ocp_viewer import show
 from typing import Literal
@@ -29,6 +30,7 @@ from src.helpers.constants import (
     BREPParams,
     Coords3D,
     EndWallCornerLabel,
+    Hooks,
     ImpBdaryDmainDict,
     ImpDesignVals,
     ImpStreamlinesDict,
@@ -51,7 +53,7 @@ class BREPModelling:
     self.d_periodic:       Theta value from the camber to periodic boundary (rad).
     self.scale:            Scaling factor for the component.
     self.brep_params:      Dictionary containing data values required for BREP construction.
-    self.periodic_passage: Dictionary containing created BREP components of a single passage.
+    self.faces: Dictionary containing created BREP components of a single passage.
     """
 
     def __init__(
@@ -73,12 +75,20 @@ class BREPModelling:
                 "stlines": {},
             },
         }
-        self.periodic_passage = {
-            "end_walls": {},
-            "blade_surfs": {},
+        self.faces = {
             "inlet_dmain": {},
             "outlet_dmain": {},
+            "blade_surfs": {},
+            "blade_pass_surfs": {},
+            "end_walls": {},
             "periodic_faces": {},
+        }
+        self.solids = {
+            "shroud_inlet_dmain": {},
+            "blade_pass_dmain": {},
+            "blade": {},
+            "shroud_blade_pass_dmain": {},
+            "shroud_outlet_dmain": {},
         }
 
     def load_splines(
@@ -89,12 +99,19 @@ class BREPModelling:
         outlet_dmain_vals: ImpBdaryDmainDict,
         inlet_dmain_stlines: ImpStreamlinesDict,
         outlet_dmain_stlines: ImpStreamlinesDict,
+        hooks: Hooks | None = None,
     ) -> None:
         """
         Convert coordinates of all splines that are necessary for the
         construction of the comonent from cylindrical to Cartesian
         and write it to self.brep_params.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading(
+                "Converting splines from cylindrical "
+                "coordinates into Cartesian coordinates"
+            )
+
         # Blade surface
         self._blade_splines()
 
@@ -273,13 +290,20 @@ class BREPModelling:
             )
             outlet_dmain.append([stline])
 
-    def end_wall_surfaces(self) -> None:
+    def end_wall_surfaces(self, hooks: Hooks | None = None) -> None:
         """
         Revolve all end wall splines around the z axis that is stored in
         self.brep_params.
+
+        The 'end walls' includes: hub wall, shroud wall and
+        tip surface (not an actual surface but for separating the main
+        passage and tip clearance passage).
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Creating end walls faces")
+
         # Spline name to surface name
-        name_pairs = {
+        label_pointers = {
             "hub_camber": "hub_wall",
             "tip_camber": "tip_surf",
             "shroud_camber": "shroud_wall",
@@ -293,15 +317,13 @@ class BREPModelling:
 
         self.end_walls_surfs = []
         for key, spline in self.brep_params["splines"]["end_walls"].items():
-            name = name_pairs.get(key, key)  # Fall back to key itself
-            self._end_wall(name, spline)
-
-        self._trim_hub_wall()
+            label = label_pointers.get(key, key)  # Fall back to key itself
+            self._end_wall(label, spline)
 
     def _end_wall(self, surf_name: str, spline_coords: Coords3D) -> None:
         """
         Build the end wall by revolving the mid spline around the Z-axis,
-        the surface and its four conners will be stored in self.periodic_passage.
+        the surface and its four conners will be stored in self.faces.
 
         The vertices are only for referencing, they are NOT the exact
         representation of the corners.
@@ -310,6 +332,7 @@ class BREPModelling:
         spline = Spline(*pts_list)
         d_theta = np.degrees(self.d_periodic)
 
+        # Find coordinates of the four corners
         start = spline.rotate(Axis.Z, -d_theta)
         end = spline.rotate(Axis.Z, d_theta)
         corners = {
@@ -330,61 +353,20 @@ class BREPModelling:
         surf = self._get_surface_revolved_spline_both_sides(spline)
         surf.label = surf_name
 
-        self.periodic_passage["end_walls"][surf_name] = {
+        self.faces["end_walls"][surf_name] = {
             "surf": surf,
             "vertices": vertices,
         }
 
-    def _trim_hub_wall(self) -> None:
-        """
-        Create a temporary blade profile at hub and use it to trim out the
-        surface that is overlapped with it on the hub wall.
-        """
-        hub_wall = self.periodic_passage["end_walls"]["hub_wall"]
-        surf = hub_wall["surf"]
-
-        for key, value in self.imp_design_vals.items():
-            if key != "0":
-                continue
-
-            # Temporary blade profile at hub for cutting
-            SS = CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=self.imp_design_vals[key]["x_arr"],
-                r=self.imp_design_vals[key]["r_arr"],
-                theta=self.theta_direct * self.imp_design_vals[key]["SS"],
-            )
-            PS = CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=self.imp_design_vals[key]["x_arr"],
-                r=self.imp_design_vals[key]["r_arr"],
-                theta=self.theta_direct * self.imp_design_vals[key]["PS"],
-            )
-            SS_pts_list = self._convert_to_point_list(SS)
-            PS_pts_list = self._convert_to_point_list(PS)
-            SS_spline = Spline(SS_pts_list)
-            PS_spline = Spline(PS_pts_list)
-            blade_profile = self._create_surface(splines=[SS_spline, PS_spline])
-
-            # Cutter
-            footprint = blade_profile.faces()[0]
-            mid = footprint.center()
-            radial = Vector(mid.X, mid.Y, 0).normalized()
-            axial = Vector(0, 0, 1)
-            direct = (radial-axial).normalized() * 1  # 1mm for both directions
-            cutter = Solid.extrude(Pos(-direct / 2) * footprint, direct)
-
-            # Update surface
-            trimmed = hub_wall["surf"] - cutter
-            trimmed.label = "hub_wall"
-            hub_wall["surf"] = trimmed
-
-        return
-
-    def blade_surfaces(self) -> None:
+    def blade_surfaces(self, hooks: Hooks | None = None) -> None:
         """Create blade's SS and PS and label it's corners for reference."""
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Creating blade surface faces")
+
         SS, PS = self._blade_SS_PS()
         LE_at_hub, TE_at_hub, LE_at_tip, TE_at_tip = self._blade_SS_corners()
 
-        self.periodic_passage["blade_surfs"] = {
+        self.faces["blade_surfs"] = {
             "SS": SS,
             "PS": PS,
             "LE_at_hub": LE_at_hub,
@@ -449,11 +431,14 @@ class BREPModelling:
 
         return LE_at_hub, TE_at_hub, LE_at_tip, TE_at_tip
 
-    def inlet_domain_faces(self) -> None:
+    def inlet_domain_faces(self, hooks: Hooks | None = None) -> None:
         """
         Using the inlet domain streamlines to construct the passage faces,
         and use end wall edges for the shroud faces.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Creating inlet domain faces")
+
         arcs_tip_surf = self._get_leading_trailing_arcs("inlet_tip_surf")
         arcs_shroud_wall = self._get_leading_trailing_arcs("inlet_shroud_wall")
 
@@ -462,9 +447,9 @@ class BREPModelling:
                 "Failed to create inlet domain faces: unable to retrieve end walls edges"
             )
 
-        # Create faces
-        inlet_face = self._get_surface_from_streamlines("inlet_dmain", 1)
-        outlet_face = self._get_surface_from_streamlines("inlet_dmain", 0)
+        # Create inlet/outlet faces
+        inlet_face = self._get_face_from_streamlines("inlet_dmain", 1)
+        outlet_face = self._get_face_from_streamlines("inlet_dmain", 0)
         shroud_inlet_face = Shell.make_loft(
             [Wire(arcs_tip_surf[0]), Wire(arcs_shroud_wall[0])], ruled=True
         )
@@ -477,17 +462,20 @@ class BREPModelling:
         shroud_inlet_face.label = "shroud_inlet_face"
         shroud_outlet_face.label = "shroud_outlet_face"
 
-        inlet_dmain = self.periodic_passage["inlet_dmain"]
+        inlet_dmain = self.faces["inlet_dmain"]
         inlet_dmain["inlet_face"] = inlet_face
         inlet_dmain["outlet_face"] = outlet_face
         inlet_dmain["shroud_inlet_face"] = shroud_inlet_face
         inlet_dmain["shroud_outlet_face"] = shroud_outlet_face
 
-    def outlet_domain_faces(self) -> None:
+    def outlet_domain_faces(self, hooks: Hooks | None = None) -> None:
         """
         Using the outlet domain streamlines to construct the faces,
         and use the end wall edges for the shroud faces.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Creating outlet domain faces")
+
         arcs_tip_surf = self._get_leading_trailing_arcs("outlet_tip_surf")
         arcs_shroud_wall = self._get_leading_trailing_arcs("outlet_shroud_wall")
 
@@ -496,9 +484,9 @@ class BREPModelling:
                 "Failed to create outlet domain faces: unable to retrieve end walls edges"
             )
 
-        # Create faces
-        inlet_face = self._get_surface_from_streamlines("outlet_dmain", 0)
-        outlet_face = self._get_surface_from_streamlines("outlet_dmain", 1)
+        # Create inlet/outlet faces
+        inlet_face = self._get_face_from_streamlines("outlet_dmain", 0)
+        outlet_face = self._get_face_from_streamlines("outlet_dmain", 1)
         shroud_inlet_face = Shell.make_loft(
             [Wire(arcs_tip_surf[0]), Wire(arcs_shroud_wall[0])], ruled=True
         )
@@ -511,13 +499,13 @@ class BREPModelling:
         shroud_inlet_face.label = "shroud_inlet_face"
         shroud_outlet_face.label = "shroud_outlet_face"
 
-        outlet_dmain = self.periodic_passage["outlet_dmain"]
+        outlet_dmain = self.faces["outlet_dmain"]
         outlet_dmain["inlet_face"] = inlet_face
         outlet_dmain["outlet_face"] = outlet_face
         outlet_dmain["shroud_inlet_face"] = shroud_inlet_face
         outlet_dmain["shroud_outlet_face"] = shroud_outlet_face
 
-    def _get_surface_from_streamlines(
+    def _get_face_from_streamlines(
         self, dmain: Literal["inlet_dmain", "outlet_dmain"], idx: Literal[0, 1]
     ) -> Shell:
         """
@@ -539,12 +527,15 @@ class BREPModelling:
         spline = Spline(*pts)
         return self._get_surface_revolved_spline_both_sides(spline)
 
-    def periodic_faces(self):
+    def periodic_faces(self, hooks: Hooks | None = None):
         """
         Create all periodic faces of the single blade passage by first creating
         all periodic faces one side, then rotate the copy of those faces around
         the Z-axis for the other side.
         """
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Creating single blade passage periodic faces")
+
         # All periodic faces on one side
         faces = [
             self._get_periodic_face("inlet_dmain", "main_passage"),
@@ -567,19 +558,20 @@ class BREPModelling:
         if len(faces) != len(labels):
             raise ValueError(
                 "The list of periodic faces does not match the "
-                "resolution of the list of labels "
+                "resolution of the list of labels"
             )
 
         for i in range(len(faces)):
-            periodic_faces = self.periodic_passage["periodic_faces"]
+            periodic_faces = self.faces["periodic_faces"]
             d_theta = self.d_periodic * 2
 
+            # Periodic faces are the same on both sides
             face1 = faces[i]
             face2 = self._rotate_surface_copy(surf=face1, rad=d_theta)
+
             face1.label = f"{labels[i]}_1"
             face2.label = f"{labels[i]}_2"
 
-            # Store faces on both sides
             periodic_faces.update({f"{labels[i]}_1": face1})
             periodic_faces.update({f"{labels[i]}_2": face2})
 
@@ -589,7 +581,7 @@ class BREPModelling:
         sect: Literal["main_passage", "shroud_passage"],
     ) -> Face:
         """
-        Retrieves all four the edges from relevant create surfaces that would
+        Retrieves all four the edges from relevant created surfaces that would
         surround the face, and from the edges, create the face by lofting.
 
         Parameters
@@ -619,9 +611,9 @@ class BREPModelling:
         hub_wall_label, tip_surf_label, shroud_wall_label = (
             self._get_domain_walls_labels(dmain)
         )
-        hub_wall = self.periodic_passage["end_walls"][hub_wall_label]
-        tip_surf = self.periodic_passage["end_walls"][tip_surf_label]
-        shroud_wall = self.periodic_passage["end_walls"][shroud_wall_label]
+        hub_wall = self.faces["end_walls"][hub_wall_label]
+        tip_surf = self.faces["end_walls"][tip_surf_label]
+        shroud_wall = self.faces["end_walls"][shroud_wall_label]
 
         if dmain == "blade_pass_dmain":
             # 'blade_pass_dmain' does not have it's own inlet/outlet
@@ -714,14 +706,14 @@ class BREPModelling:
 
         def _get_vertex_from_end_wall(surf: str, vertex_label: EndWallCornerLabel):
             """Retrieve the created vertex on a surface."""
-            end_wall = self.periodic_passage["end_walls"][surf]
+            end_wall = self.faces["end_walls"][surf]
 
             for vertex in end_wall["vertices"]:
                 if vertex.label == vertex_label:
                     return vertex
 
         return self._get_edge(
-            self.periodic_passage[dmain][face],
+            self.faces[dmain][face],
             _get_vertex_from_end_wall(surf1, vertex_label),
             _get_vertex_from_end_wall(surf2, vertex_label),
         )
@@ -742,7 +734,7 @@ class BREPModelling:
         return Shell.revolve(start, deg * 2, axis)
 
     def _get_leading_trailing_arcs(self, surf_name: str) -> tuple[Edge, Edge]:
-        end_walls = self.periodic_passage["end_walls"]
+        end_walls = self.faces["end_walls"]
         vertices = end_walls[surf_name]["vertices"]
         surf = end_walls[surf_name]["surf"]
 
@@ -807,55 +799,219 @@ class BREPModelling:
 
         return Shell.make_loft(wires, ruled=False)
 
-    def assemble_periodic_passage(
+    def shroud_inlet_domain_solid(self, hooks: Hooks | None = None):
+        """
+        Create the inlet domain and its shroud domain as a solid
+        using the relevant faces.
+        """
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Creating the shroud domain in inlet domain as solid")
+
+        end_walls = self.faces["end_walls"]
+        inlet_dmain = self.faces["inlet_dmain"]
+        periodic_faces = self.faces["periodic_faces"]
+
+        # Shroud passage
+        shroud = [
+            end_walls["inlet_tip_surf"]["surf"].faces(),
+            end_walls["inlet_shroud_wall"]["surf"].faces(),
+            inlet_dmain["shroud_inlet_face"].faces(),
+            inlet_dmain["shroud_outlet_face"].faces(),
+            periodic_faces["shroud_inlet_dmain_periodic_face_1"].faces(),
+            periodic_faces["shroud_inlet_dmain_periodic_face_2"].faces(),
+        ]
+        shroud_faces = [face for s in shroud for face in s.faces()]
+        shroud_shell = Shell(shroud_faces)
+        self.solids["shroud_inlet_dmain"] = Solid(
+            shroud_shell, label="shroud_inlet_dmain"
+        )
+
+    def shroud_outlet_domain_solid(self, hooks: Hooks | None = None):
+        """
+        Create the outlet domain and its shroud domain as a solid
+        using the relevant faces.
+        """
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Creating the shroud domain in outlet domain as solid")
+
+        end_walls = self.faces["end_walls"]
+        inlet_dmain = self.faces["outlet_dmain"]
+        periodic_faces = self.faces["periodic_faces"]
+
+        # Shroud passage
+        shroud = [
+            end_walls["outlet_tip_surf"]["surf"].faces(),
+            end_walls["outlet_shroud_wall"]["surf"].faces(),
+            inlet_dmain["shroud_inlet_face"].faces(),
+            inlet_dmain["shroud_outlet_face"].faces(),
+            periodic_faces["shroud_outlet_dmain_periodic_face_1"].faces(),
+            periodic_faces["shroud_outlet_dmain_periodic_face_2"].faces(),
+        ]
+        shroud_faces = [face for s in shroud for face in s.faces()]
+        shroud_shell = Shell(shroud_faces)
+        self.solids["shroud_outlet_dmain"] = Solid(
+            shroud_shell, label="shroud_outlet_dmain"
+        )
+
+    def shroud_blade_passage_domain_solid(self, hooks: Hooks | None = None):
+        """
+        Create the blade passage domain shroud domain as a solid
+        using the relevant faces.
+        """
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Creating the shroud domain in blade passage as solid")
+
+        end_walls = self.faces["end_walls"]
+        inlet_dmain = self.faces["inlet_dmain"]
+        outlet_dmain = self.faces["outlet_dmain"]
+        periodic_faces = self.faces["periodic_faces"]
+
+        shroud = [
+            end_walls["tip_surf"]["surf"].faces(),
+            end_walls["shroud_wall"]["surf"].faces(),
+            inlet_dmain["shroud_outlet_face"].faces(),
+            outlet_dmain["shroud_inlet_face"].faces(),
+            periodic_faces["shroud_blade_dmain_periodic_face_1"].faces(),
+            periodic_faces["shroud_blade_dmain_periodic_face_2"].faces(),
+        ]
+        shroud_faces = [face for s in shroud for face in s.faces()]
+        shroud_shell = Shell(shroud_faces)
+        self.solids["shroud_blade_pass_dmain"] = Solid(
+            shroud_shell, label="shroud_blade_pass_dmain"
+        )
+
+    def blade_solid(
         self,
-        inlet_dmain_faces: bool = True,
-        outlet_dmain_faces: bool = True,
-        periodic_faces: bool = True,
-    ) -> Compound:
-        """Combine created component for the periodic passage."""
+        hub_extend: float = 0.0,
+        tip_extend: float = 0.0,
+        hooks: Hooks | None = None,
+    ) -> Solid | None:
+        """
+        Create the blade as a solid. As the hub/tip blade profiles sits exactly
+        on the end walls, the customisable hub/tip extension allows trimming
+        out the left over surfaces. The extension is determined as a fraction
+        of 'extension length / distance between the span profiles'.
+
+        Using extension will only create a temporary solid for CUTTING ONLY.
+
+        Parameters
+        ----------
+        hub_extend: Extend the blade solid spanwise from hub.
+        tip_extend: Extend the blade solid spanwise from tip.
+        hooks:      Function hooks.
+        """
+        if hooks and hooks.on_loading and hooks.on_stat_change:
+            hooks.on_loading(
+                "Creating blade as a solid"
+            )
+            hooks.on_stat_change(
+                f"{" "*4}hub extension = {hub_extend} mm"
+                f"{" "*4}tip extension = {tip_extend} mm)"
+            )
+
+        def _blade_profile(sect):
+            SS_spline = Spline(*self._convert_to_point_list(sect["SS"]))
+            PS_spline = Spline(*self._convert_to_point_list(sect["PS"]))
+            return Wire([SS_spline, PS_spline])
+
+        def _extend_profile(blade_profile, wall_profile, extend: float):
+            SS_blade, SS_wall = blade_profile["SS"], wall_profile["SS"]
+            x_blade, y_blade, z_blade = SS_blade
+            x_wall, y_wall, z_wall = SS_wall
+            x_SS = x_blade + extend * (x_blade - x_wall)
+            y_SS = y_blade + extend * (y_blade - y_wall)
+            z_SS = z_blade + extend * (z_blade - z_wall)
+
+            PS_blade, PS_wall = blade_profile["PS"], wall_profile["PS"]
+            x_blade, y_blade, z_blade = PS_blade
+            x_wall, y_wall, z_wall = PS_wall
+            x_PS = x_blade + extend * (x_blade - x_wall)
+            y_PS = y_blade + extend * (y_blade - y_wall)
+            z_PS = z_blade + extend * (z_blade - z_wall)
+
+            return {"SS": (x_SS, y_SS, z_SS), "PS": (x_PS, y_PS, z_PS)}
+
+        splines = self.brep_params["splines"]["blade_surfs"]
+        sects = list(splines.values())
+
+        if hub_extend:
+            hub_sect = _extend_profile(sects[0], sects[1], hub_extend)
+            sects.insert(0, hub_sect)
+
+        if tip_extend:
+            tip_sect = _extend_profile(sects[-1], sects[-2], tip_extend)
+            sects.append(tip_sect)
+
+        blade_splines = self.brep_params["splines"]["blade_surfs"]
+        outlines = [_blade_profile(sect) for sect in sects]
+        sides = Shell.make_loft(outlines, ruled=False).faces()
+        caps = [Face.make_surface(outlines[0]), Face.make_surface(outlines[-1])]
+        shell = Shell([*sides, *caps])
+        solid = Solid(shell, label="blade")
+
+        # Only store to 'self.solids' when no extension is 
+        # applied (actual blade geometry).
+        if hub_extend or tip_extend:
+            return solid
+        self.solids["blade"] = solid
+
+    def main_passage_domain_solid(self, hooks: Hooks | None = None):
+        """
+        Create the blade passage domain as a solid using the relevant faces and
+        cut off the blade solid to left out only the passage volume. The main
+        passage domain includes the inlet domain, blade passage domain and outlet
+        domain. Note that all shroud passages are NOT included.
+        """
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Creating main passage domain as solid")
+
+        end_walls = self.faces["end_walls"]
+        inlet_dmain = self.faces["inlet_dmain"]
+        outlet_dmain = self.faces["outlet_dmain"]
+        periodic_faces = self.faces["periodic_faces"]
+
+        sources = [
+            # --- Inlet/Outlet ---
+            inlet_dmain["inlet_face"].faces(),
+            outlet_dmain["outlet_face"].faces(),
+            # --- Periodic faces ---
+            periodic_faces["inlet_dmain_periodic_face_1"].faces(),
+            periodic_faces["inlet_dmain_periodic_face_2"].faces(),
+            periodic_faces["blade_dmain_periodic_face_1"].faces(),
+            periodic_faces["blade_dmain_periodic_face_2"].faces(),
+            periodic_faces["outlet_dmain_periodic_face_1"].faces(),
+            periodic_faces["outlet_dmain_periodic_face_2"].faces(),
+            # --- End walls ---
+            end_walls["inlet_tip_surf"]["surf"].faces(),
+            end_walls["tip_surf"]["surf"].faces(),
+            end_walls["outlet_tip_surf"]["surf"].faces(),
+            end_walls["hub_wall"]["surf"].faces(),
+            end_walls["inlet_hub_wall"]["surf"].faces(),
+            end_walls["outlet_hub_wall"]["surf"].faces(),
+        ]
+        faces = [face for s in sources for face in s.faces()]
+        shell = Shell(faces)
+        solid = Solid(shell)
+        blade_pass_solid = solid - self.blade_solid(hub_extend=0.1, hooks=hooks)
+
+        blade_pass_solid.label = "blade_pass_dmain"
+        self.solids["blade_pass_dmain"] = blade_pass_solid
+
+    def group_all_solids(self, hooks: Hooks | None = None) -> Compound:
+        """Combine created solids for the periodic passage."""
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Grouping all single passage solids")
+
         groups = []
 
-        groups.extend(self._get_end_walls())
-        groups.append(self._get_blade_surfaces())
-
-        if inlet_dmain_faces:
-            groups.append(self._get_domain_faces("inlet_dmain"))
-
-        if outlet_dmain_faces:
-            groups.append(self._get_domain_faces("outlet_dmain"))
-
-        if periodic_faces:
-            groups.append(self._get_domain_periodic_faces())
+        for label, vals in self.solids.items():
+            if not vals:
+                continue
+            if hooks and hooks.on_loading:
+                hooks.on_loading(f"{" "*4}Appending solid '{label}'")
+            groups.append(vals)
 
         return Compound(children=groups, label="periodic_passage")
-
-    def _get_end_walls(self) -> list[Compound]:
-        groups = []
-        for name, vals in self.periodic_passage["end_walls"].items():
-            group = Compound(children=[vals["surf"], *vals["vertices"]], label=name)
-            groups.append(group)
-        return groups
-
-    def _get_blade_surfaces(self) -> Compound:
-        surfs = []
-        for name, surf in self.periodic_passage["blade_surfs"].items():
-            surfs.append(surf)
-        return Compound(children=surfs, label="blade_surfs")
-
-    def _get_domain_faces(
-        self, dmain: Literal["inlet_dmain", "outlet_dmain"]
-    ) -> Compound:
-        faces = []
-        for name, face in self.periodic_passage[dmain].items():
-            faces.append(face)
-        return Compound(children=faces, label=f"{dmain}_faces")
-
-    def _get_domain_periodic_faces(self) -> Compound:
-        faces = []
-        for name, face in self.periodic_passage["periodic_faces"].items():
-            faces.append(face)
-        return Compound(children=faces, label=f"periodic_faces")
 
     def full_impeller_surfaces(self, n_blades: int, periodic_passage: list[Compound]):
         pitch = np.radians(360 / n_blades)
@@ -871,6 +1027,35 @@ class BREPModelling:
 
     def export_component(self, components: list[Compound], file_name: str):
         export_step(components, file_name)
+
+    def export_for_mesh(self, file_name: str, hooks: Hooks | None = None):
+        """
+        Export the periodic passage as STEP format that is ready for meshing by
+        fusing all domain (except the blade component) as a single solid.
+        """
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Validation solids")
+
+        solids = []
+        for label, solid in self.solids.items():
+            if label == "blade":  # Skip blade solid
+                continue
+            if hooks and hooks.on_stat_change:
+                hooks.on_stat_change(f"{" "*4}{label}: {solid.is_valid}")
+            solids.append(solid)
+
+        # Fuse all solids
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Fusing all passage solids as one")
+        fused = solids[0].fuse(*solids[1:])
+        fused.label = "periodic_passage"
+
+        # Export
+        export_step(fused, file_name)
+        if hooks and hooks.on_stat_change:
+            hooks.on_stat_change(
+                f"Single passage domain has been exported in STEP format as '{file_name}'"
+            )
 
     def _rotate_surface_copy(self, surf, rad):
         """Copy and rotate a surface around the Z-axis with a specified angle."""
