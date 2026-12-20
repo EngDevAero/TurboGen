@@ -25,18 +25,17 @@ from typing import Literal
 import numpy as np
 import copy
 
-from src.helpers import CoordinateConverter
-from src.helpers.constants import (
+from src.helpers import CoordinateConverter, Hooks
+
+from src.constants.data_types import Coords3D
+from src.constants.impeller_dict_types import (
     BREPParams,
-    Coords3D,
-    EndWallCornerLabel,
-    Hooks,
-    ImpBdaryDmainDict,
+    ImpDmainVals,
     ImpDesignVals,
-    ImpStreamlinesDict,
-    ImpellerBladeDict,
-    RotationDirect,
+    ImpDmainStlines,
+    ImpBladeVals,
 )
+from src.constants.literal_types import EndWallCornerLabel, RotationDirect
 
 
 class BREPModelling:
@@ -93,12 +92,12 @@ class BREPModelling:
 
     def load_splines(
         self,
-        blade_vals: ImpellerBladeDict,
-        blade_pass_dmain_vals: ImpBdaryDmainDict,
-        inlet_dmain_vals: ImpBdaryDmainDict,
-        outlet_dmain_vals: ImpBdaryDmainDict,
-        inlet_dmain_stlines: ImpStreamlinesDict,
-        outlet_dmain_stlines: ImpStreamlinesDict,
+        blade_vals: ImpBladeVals,
+        blade_pass_dmain_vals: ImpDmainVals,
+        inlet_dmain_vals: ImpDmainVals,
+        outlet_dmain_vals: ImpDmainVals,
+        inlet_dmain_stlines: ImpDmainStlines,
+        outlet_dmain_stlines: ImpDmainStlines,
         hooks: Hooks | None = None,
     ) -> None:
         """
@@ -127,6 +126,9 @@ class BREPModelling:
         self._inlet_domain_streamlines(inlet_dmain_stlines=inlet_dmain_stlines)
         self._outlet_domain_streamlines(outlet_dmain_stlines=outlet_dmain_stlines)
 
+        if hooks and hooks.on_stat_change:
+            hooks.on_stat_change(f"{" "*4}Done.\n")
+
     def _blade_splines(self) -> None:
         """
         Convert all blade surface cylindrical coordinates to Cartesian coordinates
@@ -154,8 +156,8 @@ class BREPModelling:
 
     def _blade_domain_end_wall_splines(
         self,
-        blade_vals: ImpellerBladeDict,
-        blade_pass_dmain_vals: ImpBdaryDmainDict,
+        blade_vals: ImpBladeVals,
+        blade_pass_dmain_vals: ImpDmainVals,
     ) -> None:
         """
         Convert blade cambers coordinates at end walls from cylindrical coordinates
@@ -186,9 +188,7 @@ class BREPModelling:
             )
         )
 
-    def _inlet_domain_end_wall_splines(
-        self, inlet_dmain_vals: ImpBdaryDmainDict
-    ) -> None:
+    def _inlet_domain_end_wall_splines(self, inlet_dmain_vals: ImpDmainVals) -> None:
         """
         Convert inlet domain coordinates at mid point of the end walls from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write to
@@ -218,9 +218,7 @@ class BREPModelling:
             )
         )
 
-    def _outlet_domain_end_wall_splines(
-        self, outlet_dmain_vals: ImpBdaryDmainDict
-    ) -> None:
+    def _outlet_domain_end_wall_splines(self, outlet_dmain_vals: ImpDmainVals) -> None:
         """
         Convert outlet domain coordinates at mid point of the end walls from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write to
@@ -251,9 +249,7 @@ class BREPModelling:
             )
         )
 
-    def _inlet_domain_streamlines(
-        self, inlet_dmain_stlines: ImpStreamlinesDict
-    ) -> None:
+    def _inlet_domain_streamlines(self, inlet_dmain_stlines: ImpDmainStlines) -> None:
         """
         Convert inlet domain streamline coordinates at mid point from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write
@@ -271,9 +267,7 @@ class BREPModelling:
             )
             inlet_dmain.append([stline])
 
-    def _outlet_domain_streamlines(
-        self, outlet_dmain_stlines: ImpStreamlinesDict
-    ) -> None:
+    def _outlet_domain_streamlines(self, outlet_dmain_stlines: ImpDmainStlines) -> None:
         """
         Convert outlet domain streamline coordinates at mid point from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write
@@ -290,7 +284,7 @@ class BREPModelling:
             )
             outlet_dmain.append([stline])
 
-    def end_wall_surfaces(self, hooks: Hooks | None = None) -> None:
+    def end_wall_faces(self) -> None:
         """
         Revolve all end wall splines around the z axis that is stored in
         self.brep_params.
@@ -299,9 +293,6 @@ class BREPModelling:
         tip surface (not an actual surface but for separating the main
         passage and tip clearance passage).
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Creating end walls faces")
-
         # Spline name to surface name
         label_pointers = {
             "hub_camber": "hub_wall",
@@ -358,11 +349,8 @@ class BREPModelling:
             "vertices": vertices,
         }
 
-    def blade_surfaces(self, hooks: Hooks | None = None) -> None:
+    def blade_surface_faces(self) -> None:
         """Create blade's SS and PS and label it's corners for reference."""
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Creating blade surface faces")
-
         SS, PS = self._blade_SS_PS()
         LE_at_hub, TE_at_hub, LE_at_tip, TE_at_tip = self._blade_SS_corners()
 
@@ -431,14 +419,11 @@ class BREPModelling:
 
         return LE_at_hub, TE_at_hub, LE_at_tip, TE_at_tip
 
-    def inlet_domain_faces(self, hooks: Hooks | None = None) -> None:
+    def inlet_domain_faces(self) -> None:
         """
         Using the inlet domain streamlines to construct the passage faces,
         and use end wall edges for the shroud faces.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Creating inlet domain faces")
-
         arcs_tip_surf = self._get_leading_trailing_arcs("inlet_tip_surf")
         arcs_shroud_wall = self._get_leading_trailing_arcs("inlet_shroud_wall")
 
@@ -468,14 +453,11 @@ class BREPModelling:
         inlet_dmain["shroud_inlet_face"] = shroud_inlet_face
         inlet_dmain["shroud_outlet_face"] = shroud_outlet_face
 
-    def outlet_domain_faces(self, hooks: Hooks | None = None) -> None:
+    def outlet_domain_faces(self) -> None:
         """
         Using the outlet domain streamlines to construct the faces,
         and use the end wall edges for the shroud faces.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Creating outlet domain faces")
-
         arcs_tip_surf = self._get_leading_trailing_arcs("outlet_tip_surf")
         arcs_shroud_wall = self._get_leading_trailing_arcs("outlet_shroud_wall")
 
@@ -527,15 +509,12 @@ class BREPModelling:
         spline = Spline(*pts)
         return self._get_surface_revolved_spline_both_sides(spline)
 
-    def periodic_faces(self, hooks: Hooks | None = None):
+    def periodic_faces(self):
         """
         Create all periodic faces of the single blade passage by first creating
         all periodic faces one side, then rotate the copy of those faces around
         the Z-axis for the other side.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Creating single blade passage periodic faces")
-
         # All periodic faces on one side
         faces = [
             self._get_periodic_face("inlet_dmain", "main_passage"),
@@ -799,14 +778,11 @@ class BREPModelling:
 
         return Shell.make_loft(wires, ruled=False)
 
-    def shroud_inlet_domain_solid(self, hooks: Hooks | None = None):
+    def shroud_inlet_domain_solid(self):
         """
         Create the inlet domain and its shroud domain as a solid
         using the relevant faces.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Creating the shroud domain in inlet domain as solid")
-
         end_walls = self.faces["end_walls"]
         inlet_dmain = self.faces["inlet_dmain"]
         periodic_faces = self.faces["periodic_faces"]
@@ -826,14 +802,11 @@ class BREPModelling:
             shroud_shell, label="shroud_inlet_dmain"
         )
 
-    def shroud_outlet_domain_solid(self, hooks: Hooks | None = None):
+    def shroud_outlet_domain_solid(self):
         """
         Create the outlet domain and its shroud domain as a solid
         using the relevant faces.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Creating the shroud domain in outlet domain as solid")
-
         end_walls = self.faces["end_walls"]
         inlet_dmain = self.faces["outlet_dmain"]
         periodic_faces = self.faces["periodic_faces"]
@@ -853,14 +826,11 @@ class BREPModelling:
             shroud_shell, label="shroud_outlet_dmain"
         )
 
-    def shroud_blade_passage_domain_solid(self, hooks: Hooks | None = None):
+    def shroud_blade_passage_domain_solid(self):
         """
         Create the blade passage domain shroud domain as a solid
         using the relevant faces.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Creating the shroud domain in blade passage as solid")
-
         end_walls = self.faces["end_walls"]
         inlet_dmain = self.faces["inlet_dmain"]
         outlet_dmain = self.faces["outlet_dmain"]
@@ -884,7 +854,6 @@ class BREPModelling:
         self,
         hub_extend: float = 0.0,
         tip_extend: float = 0.0,
-        hooks: Hooks | None = None,
     ) -> Solid | None:
         """
         Create the blade as a solid. As the hub/tip blade profiles sits exactly
@@ -898,16 +867,7 @@ class BREPModelling:
         ----------
         hub_extend: Extend the blade solid spanwise from hub.
         tip_extend: Extend the blade solid spanwise from tip.
-        hooks:      Function hooks.
         """
-        if hooks and hooks.on_loading and hooks.on_stat_change:
-            hooks.on_loading(
-                "Creating blade as a solid"
-            )
-            hooks.on_stat_change(
-                f"{" "*4}hub extension = {hub_extend} mm"
-                f"{" "*4}tip extension = {tip_extend} mm)"
-            )
 
         def _blade_profile(sect):
             SS_spline = Spline(*self._convert_to_point_list(sect["SS"]))
@@ -949,22 +909,19 @@ class BREPModelling:
         shell = Shell([*sides, *caps])
         solid = Solid(shell, label="blade")
 
-        # Only store to 'self.solids' when no extension is 
+        # Only store to 'self.solids' when no extension is
         # applied (actual blade geometry).
         if hub_extend or tip_extend:
             return solid
         self.solids["blade"] = solid
 
-    def main_passage_domain_solid(self, hooks: Hooks | None = None):
+    def main_passage_domain_solid(self):
         """
         Create the blade passage domain as a solid using the relevant faces and
         cut off the blade solid to left out only the passage volume. The main
         passage domain includes the inlet domain, blade passage domain and outlet
         domain. Note that all shroud passages are NOT included.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Creating main passage domain as solid")
-
         end_walls = self.faces["end_walls"]
         inlet_dmain = self.faces["inlet_dmain"]
         outlet_dmain = self.faces["outlet_dmain"]
@@ -992,25 +949,18 @@ class BREPModelling:
         faces = [face for s in sources for face in s.faces()]
         shell = Shell(faces)
         solid = Solid(shell)
-        blade_pass_solid = solid - self.blade_solid(hub_extend=0.1, hooks=hooks)
+        blade_pass_solid = solid - self.blade_solid(hub_extend=0.1, tip_extend=0.1)
 
         blade_pass_solid.label = "blade_pass_dmain"
         self.solids["blade_pass_dmain"] = blade_pass_solid
 
-    def group_all_solids(self, hooks: Hooks | None = None) -> Compound:
+    def group_all_solids(self) -> Compound:
         """Combine created solids for the periodic passage."""
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Grouping all single passage solids")
-
         groups = []
-
         for label, vals in self.solids.items():
             if not vals:
                 continue
-            if hooks and hooks.on_loading:
-                hooks.on_loading(f"{" "*4}Appending solid '{label}'")
             groups.append(vals)
-
         return Compound(children=groups, label="periodic_passage")
 
     def full_impeller_surfaces(self, n_blades: int, periodic_passage: list[Compound]):
@@ -1033,29 +983,44 @@ class BREPModelling:
         Export the periodic passage as STEP format that is ready for meshing by
         fusing all domain (except the blade component) as a single solid.
         """
+        solids = self._get_valid_solids(hooks=hooks)
+        fused = self._fuse_single_passage_solids(solids, hooks=hooks)
+
+        # Export
+        export_step(fused, file_name)
+        if hooks and hooks.on_stat_change:
+            hooks.on_stat_change(
+                f"Single passage domain has been exported as STEP format: '{file_name}'\n"
+            )
+
+    def _get_valid_solids(self, hooks: Hooks | None = None) -> list[Solid | None]:
         if hooks and hooks.on_loading:
-            hooks.on_loading("Validation solids")
+            hooks.on_loading("Validating solids")
 
         solids = []
         for label, solid in self.solids.items():
             if label == "blade":  # Skip blade solid
                 continue
             if hooks and hooks.on_stat_change:
-                hooks.on_stat_change(f"{" "*4}{label}: {solid.is_valid}")
+                state = "Valid" if solid.is_valid else "Invalid"
+                hooks.on_stat_change(f"{" "*4}{label}: {state}")
             solids.append(solid)
 
-        # Fuse all solids
+        if hooks and hooks.on_stat_change:
+            hooks.on_stat_change("")
+
+        return solids
+
+    def _fuse_single_passage_solids(
+        self, solids: list[Solid], hooks: Hooks | None = None
+    ) -> Solid:
         if hooks and hooks.on_loading:
             hooks.on_loading("Fusing all passage solids as one")
         fused = solids[0].fuse(*solids[1:])
         fused.label = "periodic_passage"
-
-        # Export
-        export_step(fused, file_name)
         if hooks and hooks.on_stat_change:
-            hooks.on_stat_change(
-                f"Single passage domain has been exported in STEP format as '{file_name}'"
-            )
+            hooks.on_stat_change(f"{" "*4}Done.\n")
+        return fused
 
     def _rotate_surface_copy(self, surf, rad):
         """Copy and rotate a surface around the Z-axis with a specified angle."""

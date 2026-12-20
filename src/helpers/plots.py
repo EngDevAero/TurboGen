@@ -1,25 +1,28 @@
 """Contains all plot functions."""
 
 from matplotlib import pyplot as plt
-from typing import Literal, Sequence
+from typing import Literal
 from matplotlib.lines import lineStyles
 import numpy as np
 
-from src.impeller.initial_setup import InitialMeridionalPoints
 from .converters import UnitConverter
-from .constants import (
+
+from src.constants.data_types import (
     Array1D,
     Array2D,
     Array2DList,
     Point,
+    Coords3D,
+)
+from src.constants.plot_types import (
     Figure2D,
     AxesFigure2D,
     FigComponents2D,
     Figure3D,
     AxesFigure3D,
-    Coords3D,
     FigComponents3D,
 )
+from src.constants.impeller_dict_types import MeridionalCurves
 
 
 class MeridionalPlots:
@@ -213,7 +216,7 @@ class BladePlots2D:
         SS: Array2D,
         PS: Array2D,
         res: int,
-        stream_frac_list: Sequence[float],
+        stream_frac_list: list[float],
         ax: AxesFigure2D,
         disp_ang_unit: Literal["deg", "rad"] = "deg",
     ) -> None:
@@ -298,10 +301,12 @@ class BladePlots3D:
         ax.plot(x, y, z, **settings)
 
     @staticmethod
-    def get_axes_limit(pts: InitialMeridionalPoints, f: float = 1.3) -> float:
-        xmax = max(pts.pt_h2[1], pts.pt_s2[1])
-        zmax = max(pts.pt_h2[0], pts.pt_s2[0])
-        zmin = min(pts.pt_h1[0], pts.pt_s1[0])
+    def get_axes_limit(
+        imp_design, f: float = 1.3
+    ) -> float:
+        xmax = max(imp_design.pt_h2[1], imp_design.pt_s2[1])
+        zmax = max(imp_design.pt_h2[0], imp_design.pt_s2[0])
+        zmin = min(imp_design.pt_h1[0], imp_design.pt_s1[0])
         xlim = xmax * 2 * f
         zlim = (zmax - zmin) * f
         return max(abs(xlim), abs(zlim))

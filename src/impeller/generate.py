@@ -7,12 +7,11 @@ design process's instance dictionary, and some pre-processing before it can
 be used for the calculation of the 3D Cartesian geometry.
 """
 
-from typing import Literal, Sequence
+from typing import Literal
 import matplotlib.pyplot as plt
 import numpy as np
 
 from .design import ImpellerDesign
-from .initial_setup import InitialMeridionalPoints, InitialBladeValues
 from src.helpers import (
     MeridionalPlots,
     BladePlots2D,
@@ -20,21 +19,18 @@ from src.helpers import (
     CoordinateConverter,
     BladePlots3D,
     is_arrays_resolution_match,
-)
-from src.helpers.constants import (
     Hooks,
-    ImpBdaryDmainDict,
-    ImpellerBladeData,
-    ImpellerBladeDict,
-    RotationDirect,
-    ImpCoords2D,
+)
+
+from src.constants.literal_types import RotationDirect
+from src.constants.data_types import Array1D, Array1DList, Array2D, Coords3D
+from src.constants.impeller_dict_types import (
+    ImpBladeValsAtSpan,
+    ImpBladeVals,
+    ImpDmainVals,
+    ImpGenVals,
     FullImp3D,
     ImpDesignVals,
-    Array1D,
-    Array1DList,
-    Array2D,
-    Coords2D,
-    Coords3D,
 )
 
 
@@ -77,7 +73,7 @@ class ImpellerGeneration:
         theta_direct: RotationDirect,
         n_blades: int,
         d_periodic: float,
-        blade_vals: ImpellerBladeDict,
+        blade_vals: ImpBladeVals,
     ):
         self.grid_dens = grid_dens
         self.theta_direct = theta_direct
@@ -89,7 +85,7 @@ class ImpellerGeneration:
         self._load_blade_design_values(blade_vals)
 
         # Component values
-        self.imp_gen_val: ImpCoords2D = {}
+        self.imp_gen_val: ImpGenVals = {}
         self.imp_3d: FullImp3D = {}
 
         # Domain values
@@ -103,7 +99,7 @@ class ImpellerGeneration:
             "outlet_dmain": {},
         }
 
-    def _load_blade_design_values(self, blade_vals: ImpellerBladeDict) -> None:
+    def _load_blade_design_values(self, blade_vals: ImpBladeVals) -> None:
         """
         Apply blade edges trims and load all the necessary data from the
         impeller design dictionary to this instance attribute dictionary
@@ -127,7 +123,7 @@ class ImpellerGeneration:
                 "PS": PS,
             }
 
-    def _apply_LE_TE_trims(self, value: ImpellerBladeData) -> tuple[Array1D, Array1D]:
+    def _apply_LE_TE_trims(self, value: ImpBladeValsAtSpan) -> tuple[Array1D, Array1D]:
         """
         Create blade surface profile for SS and PS and store them into self.imp_design_vals.
 
@@ -147,16 +143,11 @@ class ImpellerGeneration:
         )
         return SS, PS
 
-    def pre_process_design_values(self, hooks: Hooks | None = None) -> None:
+    def pre_process_design_values(self) -> None:
         """
         Retrieve all the values from created blade profile across span and
         sort value arrays by increasing span.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading(
-                "Retrieving and processing design values for 3D geometry generation"
-            )
-
         # Append to value list for every span fraction
         span_frac_list: list[float] = []
         x_arr_span: Array1DList = []
@@ -196,18 +187,12 @@ class ImpellerGeneration:
     def spline_spanwise(
         self,
         method: Literal["cubic", "pchip"] = "cubic",
-        hooks: Hooks | None = None,
     ) -> None:
         """
         Create spline across the span of the blade so the blade surface is smooth.
 
         Method: Either CubicSpline or PchipInterpolator.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading(
-                f"Creating spline across blade span using '{method}' method"
-            )
-
         span_ordered = self._imp_design_vals_ordered["span_dens"]
         span_dens = Blade.get_spanwise_density(span_ordered, self.grid_dens)
 
@@ -229,55 +214,49 @@ class ImpellerGeneration:
         self.imp_gen_val["SS_ordered"] = _spline("SS_ordered")
         self.imp_gen_val["PS_ordered"] = _spline("PS_ordered")
 
-    def domain_boundaries(
+    def end_walls_coordinates(
         self,
-        blade_pass_dmain_vals: ImpBdaryDmainDict,
-        inlet_dmain_vals: ImpBdaryDmainDict,
-        outlet_dmain_vals: ImpBdaryDmainDict,
-        hooks: Hooks | None = None,
+        blade_pass_dmain_vals: ImpDmainVals,
+        inlet_dmain_vals: ImpDmainVals,
+        outlet_dmain_vals: ImpDmainVals,
     ):
         """Calculate the cylindrical coordinates for both the hub and shroud wall."""
-        if hooks and hooks.on_loading:
-            hooks.on_loading(
-                "Calculating cylindrical coordinates of the domain's boundaries"
-            )
-
         # Blade passage domain
-        self.blade_dmain_vals["hub_wall"] = self._get_domain_boundary_coordinates(
+        self.blade_dmain_vals["hub_wall"] = self._get_end_wall_coordinates(
             blade_pass_dmain_vals, "hub_wall"
         )
-        self.blade_dmain_vals["shroud_wall"] = self._get_domain_boundary_coordinates(
+        self.blade_dmain_vals["shroud_wall"] = self._get_end_wall_coordinates(
             blade_pass_dmain_vals, "shroud_wall"
         )
-        self.blade_dmain_vals["tip_surf"] = self._get_domain_boundary_coordinates(
+        self.blade_dmain_vals["tip_surf"] = self._get_end_wall_coordinates(
             blade_pass_dmain_vals, "tip_surf"
         )
 
         # Inlet domain
-        self.inlet_dmain_vals["hub_wall"] = self._get_domain_boundary_coordinates(
+        self.inlet_dmain_vals["hub_wall"] = self._get_end_wall_coordinates(
             inlet_dmain_vals, "hub_wall"
         )
-        self.inlet_dmain_vals["shroud_wall"] = self._get_domain_boundary_coordinates(
+        self.inlet_dmain_vals["shroud_wall"] = self._get_end_wall_coordinates(
             inlet_dmain_vals, "shroud_wall"
         )
-        self.inlet_dmain_vals["tip_surf"] = self._get_domain_boundary_coordinates(
+        self.inlet_dmain_vals["tip_surf"] = self._get_end_wall_coordinates(
             inlet_dmain_vals, "tip_surf"
         )
 
         # Outlet domain
-        self.outlet_dmain_vals["hub_wall"] = self._get_domain_boundary_coordinates(
+        self.outlet_dmain_vals["hub_wall"] = self._get_end_wall_coordinates(
             outlet_dmain_vals, "hub_wall"
         )
-        self.outlet_dmain_vals["shroud_wall"] = self._get_domain_boundary_coordinates(
+        self.outlet_dmain_vals["shroud_wall"] = self._get_end_wall_coordinates(
             outlet_dmain_vals, "shroud_wall"
         )
-        self.outlet_dmain_vals["tip_surf"] = self._get_domain_boundary_coordinates(
+        self.outlet_dmain_vals["tip_surf"] = self._get_end_wall_coordinates(
             outlet_dmain_vals, "tip_surf"
         )
 
-    def _get_domain_boundary_coordinates(
+    def _get_end_wall_coordinates(
         self,
-        dmain_vals: ImpBdaryDmainDict,
+        dmain_vals: ImpDmainVals,
         surf: Literal["hub_wall", "tip_surf", "shroud_wall"],
     ) -> Coords3D:
         """
@@ -296,24 +275,17 @@ class ImpellerGeneration:
         r = np.broadcast_to(r_arr[None, :], theta.shape)
         return x, r, theta
 
-    def inlet_outlet_periodic_boundaries(
+    def inlet_outlet_periodic_coordinates(
         self,
-        inlet_dmain_vals: ImpBdaryDmainDict,
-        outlet_dmain_vals: ImpBdaryDmainDict,
+        inlet_dmain_vals: ImpDmainVals,
+        outlet_dmain_vals: ImpDmainVals,
         inlet_dmain_res: int,
         outlet_dmain_res: int,
-        hooks: Hooks | None = None,
     ):
         """
         Calculate x, r, periodic_low, and periodic_high values at inlet and outlet domain
         for the creation of the periodic surfaces at both domains.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading(
-                "Calculating cylindrical coordinates of the periodic boundaries "
-                "of the extended domains"
-            )
-
         self.inlet_periodic = self._get_extended_domain_values(
             dmain="inlet",
             dmain_vals=inlet_dmain_vals,
@@ -375,15 +347,11 @@ class ImpellerGeneration:
         )
         return x_ext, r_ext, periodic_low_ext, periodic_high_ext
 
-    def inlet_outlet_faces(self, hooks: Hooks | None = None):
+    def inlet_outlet_faces(self):
         """
         Calculate the inlet/outlet faces between the hub and blade tip
         of the inlet/outlet domains.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading(
-                "Calculating the cylindrical coordinates of the inlet/outlet faces"
-            )
 
         def _get_coordinates(
             periodic_dict,
@@ -449,15 +417,11 @@ class ImpellerGeneration:
             theta_outlet_out,
         )
 
-    def shroud_inlet_outlet_faces(self, hooks: Hooks | None = None):
+    def shroud_inlet_outlet_faces(self):
         """
         Calculate the inlet/outlet surfaces between the blade tip and the shroud
         of the inlet/outlet domains.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading(
-                "Calculating cylindrical coordinates of the shroud inlet/outlet faces"
-            )
 
         def _get_coordinates(
             hub_dmain_vals,
@@ -559,7 +523,7 @@ class ImpellerGeneration:
         """
         if hooks and hooks.on_loading:
             hooks.on_loading(
-                "Converting all cylindrical coordinates into Cartesian coordinates"
+                "Converting cylindrical coordinates into Cartesian coordinates"
             )
 
         for n_blade in range(self.n_blades):
@@ -572,15 +536,18 @@ class ImpellerGeneration:
             if blade_end_walls:
                 self._blade_end_walls_to_cartesian_3D(n_blade, pitch)
 
-            if blade_tip:
-                self._blade_tip_to_cartesian_3D(n_blade, pitch)
-
             if periodic:
                 self._periodic_to_cartesian_3D(n_blade, pitch)
                 self._shroud_periodic_to_cartesian_3D(n_blade, pitch)
 
             if inlet_outlet_surfs:
                 self._inlet_outlet_surfaces_to_cartesian_3D(n_blade, pitch)
+
+            if hooks and hooks.on_stat_change:
+                hooks.on_stat_change(f"{" "*4}Blade {n_blade + 1} Done.")
+
+        if hooks and hooks.on_stat_change:
+            hooks.on_stat_change("")
 
     def _blade_surface_to_cartesian_3D(self, n_blade: int, pitch: float):
         self.imp_3d[str(n_blade)]["SS"] = (
@@ -598,34 +565,6 @@ class ImpellerGeneration:
             )
         )
 
-    def _blade_tip_to_cartesian_3D(self, n_blade: int, pitch: float):
-        tip_surf = self.blade_dmain_vals["tip_surf"]
-        self.imp_3d[str(n_blade)]["tip_surf"] = (
-            CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=tip_surf[0],
-                r=tip_surf[1],
-                theta=self.theta_direct * (tip_surf[2] + pitch),
-            )
-        )
-
-        inlet_tip_surf = self.inlet_dmain_vals["tip_surf"]
-        self.imp_3d[str(n_blade)]["inlet_tip_surf"] = (
-            CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=inlet_tip_surf[0],
-                r=inlet_tip_surf[1],
-                theta=self.theta_direct * (inlet_tip_surf[2] + pitch),
-            )
-        )
-
-        outlet_tip_surf = self.outlet_dmain_vals["tip_surf"]
-        self.imp_3d[str(n_blade)]["outlet_tip_surf"] = (
-            CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=outlet_tip_surf[0],
-                r=outlet_tip_surf[1],
-                theta=self.theta_direct * (outlet_tip_surf[2] + pitch),
-            )
-        )
-
     def _blade_end_walls_to_cartesian_3D(self, n_blade: int, pitch: float):
         # Blade domain
         hub_wall = self.blade_dmain_vals["hub_wall"]
@@ -634,6 +573,14 @@ class ImpellerGeneration:
                 x=hub_wall[0],
                 r=hub_wall[1],
                 theta=self.theta_direct * (hub_wall[2] + pitch),
+            )
+        )
+        tip_surf = self.blade_dmain_vals["tip_surf"]
+        self.imp_3d[str(n_blade)]["tip_surf"] = (
+            CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                x=tip_surf[0],
+                r=tip_surf[1],
+                theta=self.theta_direct * (tip_surf[2] + pitch),
             )
         )
         shroud_wall = self.blade_dmain_vals["shroud_wall"]
@@ -654,6 +601,14 @@ class ImpellerGeneration:
                 theta=self.theta_direct * (inlet_hub_wall[2] + pitch),
             )
         )
+        inlet_tip_surf = self.inlet_dmain_vals["tip_surf"]
+        self.imp_3d[str(n_blade)]["inlet_tip_surf"] = (
+            CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                x=inlet_tip_surf[0],
+                r=inlet_tip_surf[1],
+                theta=self.theta_direct * (inlet_tip_surf[2] + pitch),
+            )
+        )
         inlet_shroud_wall = self.inlet_dmain_vals["shroud_wall"]
         self.imp_3d[str(n_blade)]["inlet_shroud_wall"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
@@ -670,6 +625,14 @@ class ImpellerGeneration:
                 x=outlet_hub_wall[0],
                 r=outlet_hub_wall[1],
                 theta=self.theta_direct * (outlet_hub_wall[2] + pitch),
+            )
+        )
+        outlet_tip_surf = self.outlet_dmain_vals["tip_surf"]
+        self.imp_3d[str(n_blade)]["outlet_tip_surf"] = (
+            CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                x=outlet_tip_surf[0],
+                r=outlet_tip_surf[1],
+                theta=self.theta_direct * (outlet_tip_surf[2] + pitch),
             )
         )
         outlet_shroud_wall = self.outlet_dmain_vals["shroud_wall"]
@@ -915,17 +878,14 @@ class ImpellerGeneration:
     def plot_spline_spanwise(
         self,
         res: int,
-        stream_frac_list: Sequence[float] = (0.1, 0.5, 0.9),
-        hooks: Hooks | None = None,
+        stream_frac_list: list[float] | None,
     ) -> None:
         """
         Plot every span spline from hub to tip at the specified stream
         location.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading(
-                f"Plotting spanwise splines at stream fraction = {stream_frac_list}"
-            )
+        if stream_frac_list is None:
+            stream_frac_list = [0.1, 0.5, 0.9]
 
         fig, ax = BladePlots2D.create_span_profile_figure()
         BladePlots2D.plot_blade_span_spline(
@@ -999,14 +959,8 @@ class ImpellerGeneration:
         periodic_surf_color_d: str = "green",
         # --- Dark mode ---
         dark_mode: bool = True,
-        hooks: Hooks | None = None,
     ):
         """Plot the impeller will optional toogle to display/hide surfaces."""
-        if hooks and hooks.on_loading:
-            hooks.on_loading(
-                "Plotting impeller"
-            )
-
         if dark_mode:
             plt.style.use(["dark_background"])
             inlet_outlet_surf_color = inlet_outlet_surf_color_d

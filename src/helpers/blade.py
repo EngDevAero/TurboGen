@@ -1,19 +1,17 @@
 """Blade geometry and angle distributions functions."""
 
 from scipy.interpolate import CubicSpline, PchipInterpolator
+from scipy.integrate import cumulative_trapezoid
 from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
 from .curves import Curves
-from .constants import (
-    Array1D,
-    Array1DList,
-    Array2D,
-    ImpCoords2D,
-    ImpellerDataValOrdered,
-)
+
 from .validations import is_arrays_resolution_match
+
+from src.constants.data_types import Array1D, Array1DList, Array2D, Coords2D
+from src.constants.impeller_dict_types import ImpGenVals
 
 
 class Blade:
@@ -43,6 +41,7 @@ class Blade:
         """
         res = len(beta_arr)
         is_arrays_resolution_match(m_prime_arr, res=res, raise_err=True)
+        return theta_start + cumulative_trapezoid(np.tan(beta_arr), m_prime_arr, initial=0)
 
         theta_dtrib = []
         for i in range(res):
@@ -231,7 +230,7 @@ class Blade:
         periodic_high_span: Array1DList,
         SS_span: Array1DList,
         PS_span: Array1DList,
-    ) -> ImpCoords2D:
+    ) -> ImpGenVals:
         """
         Sort the blade surface profile list and relevant blade data into
         increasing span fraction order.

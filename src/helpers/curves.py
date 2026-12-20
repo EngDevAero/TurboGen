@@ -5,8 +5,10 @@ import numpy.typing as npt
 from scipy.interpolate import CubicSpline, BSpline
 from typing import Literal
 
-from .constants import Point, Points, Array1D, Coords2D, CurveSettings
 from .validations import is_arrays_resolution_match
+
+from src.constants.data_types import Point, Points, Array1D, Coords2D
+from src.constants.impeller_dict_types import CurveSettings
 
 
 class Curves:
@@ -231,7 +233,7 @@ class Curves:
         return x_new, y_new
 
     @staticmethod
-    def bezier_curve_coordinates(ctrl_pts: Points, n_pts: int) -> Coords2D:
+    def bspline_coordinates(ctrl_pts: list[list], deg: int, n_pts: int) -> Coords2D:
         """
         Generates the coordinates for the Bezier curve from the given control points.
 
@@ -241,10 +243,10 @@ class Curves:
         Parameters
         ----------
         ctrl_pts: A list of (x, y) control point coordinates of the Bezier curve.
+        deg:      Spline degree.
         n_pts:    Number of coordinate points to be generated on the curve.
         """
         pts_arr = np.array(ctrl_pts, dtype=float)
-        deg = len(pts_arr) - 1
         knots = np.r_[np.zeros(deg + 1), np.ones(deg + 1)]
         curve = BSpline(knots, pts_arr, deg)
         t = np.linspace(0, 1, n_pts)

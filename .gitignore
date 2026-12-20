@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 case_files/
+src/parameters
 *.step
 *.geo
 *.msh

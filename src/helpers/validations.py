@@ -1,6 +1,6 @@
 """Contains all validation functions."""
 
-from .constants import Array1D, Array1DList
+from src.constants.data_types import Array1D, Array1DList
 
 
 def is_arrays_resolution_match(

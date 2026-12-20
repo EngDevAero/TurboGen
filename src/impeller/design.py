@@ -9,7 +9,6 @@ import numpy as np
 import numpy.typing as npt
 import matplotlib.pyplot as plt
 
-from .initial_setup import InitialMeridionalPoints, InitialBladeValues
 from src.helpers import (
     Curves,
     MeridionalPlots,
@@ -19,20 +18,18 @@ from src.helpers import (
     is_arrays_resolution_match,
     Hooks,
 )
-from src.helpers.constants import (
-    ImpStreamlinesDict,
-    Point,
-    Array1D,
-    ImpellerBladeDict,
-    Coords2D,
+
+from src.constants.data_types import Array1D, Point, Coords2D
+from src.constants.impeller_dict_types import (
     CurveSettings,
-    UnpackedCurveSettings,
-    Plot2D,
-    Plot2DList,
-    AxesFigure2D,
-    Coords3D,
-    ImpBdaryDmainDict,
+    ImpBladeVals,
+    ImpDmainVals,
+    ImpDmainStlines,
+    DesignConstrains,
+    BladeConfigAtSpanFrac,
+    BladeSpanFrac,
 )
+from src.constants.plot_types import Plot2DList
 
 
 class ImpellerDesign:
@@ -40,33 +37,34 @@ class ImpellerDesign:
     Parameters
     ----------
     init_pts:         All initial setup points for hub/shroud.
-    init_blade:       All initial setup values for impeller blade.
+    init_blade_vals:  All initial setup values for impeller blade.
+    init_blade_prof:  All initial setup for impeller blade profile.
     l_inlet:          Inlet domain length streamwise (m).
     l_outlet:         Outlet domain length streamwise (m).
-    theta_start:      Theta at M-prime = 0 (rad).
-    tip_clrance:      Shroud clearance (m).
-    res:              Resolution for all impeller contours.
     inlet_dmain_res:  Resolution of the contour in the inlet domain streamwise.
     outlet_dmain_res: Resolution of the contour in the outlet domain streamwise.
 
     Attributes
     ----------
-    # --- Impeller meridional profile ---
+    # --- Meridional profile ---
     self.pt_h1: x and r values of hub inlet location (m).
     self.pt_h2: x and r values of hub outlet location (m).
     self.pt_s1: x and r values of shroud inlet location (m).
     self.pt_s2: x and r values of shroud outlet location (m).
-    # --- Impeller blade ---
-    self.t_b:         Constant blade thickness (m).
-    self.n_blades:    Number of blades.
-    self.theta_start: Theta at LE (rad).
+    # --- Blade ---
+    self.t_b:            Constant blade thickness (m).
+    self.n_blades:       Number of blades.
+    self.theta_direct:   Theta direction (1 or -1).
+    self.span_frac_list: Specify span fraction values that would be calculated.
+    self.tip_clrance:    Tip clearance (m).
+    self.theta_start:    Theta at LE (rad).
+    self.i_pt_LE:        Number of points from LE to apply trim.
+    self.i_pt_TE:        Number of points from TE to apply trim.
+    self.d_periodic:  Theta value from the camber to periodic boundary (rad).
     # --- Resolutions ---
     self.res:              Resolution (number of points) for all impeller contours.
-    self.inlet_dmain_vals_res:  Resolution of the contour in the inlet domain streamwise.
-    self.outlet_dmain_vals_res: Resolution of the contour in the outlet domain streamwise.
-    # --- Blade passage ---
-    self.tip_clrance: Shroud clearance (m).
-    self.d_periodic:  Theta value from the camber to periodic boundary (rad).
+    self.inlet_dmain_res:  Resolution of the contour in the inlet domain streamwise.
+    self.outlet_dmain_res: Resolution of the contour in the outlet domain streamwise.
     # --- Impeller Inlet/Outlet length ---
     self.l_inlet:  Inlet domain length streamwise (m).
     self.l_outlet: Outlet domain length streamwise (m).
@@ -81,67 +79,64 @@ class ImpellerDesign:
 
     def __init__(
         self,
-        init_pts: InitialMeridionalPoints,
-        init_blade: InitialBladeValues,
-        l_inlet: float,
-        l_outlet: float,
-        theta_start: float = 0,
-        tip_clrance: float = 0,
-        res: int = 500,
-        inlet_dmain_res: int = 5,
-        outlet_dmain_res: int = 10,
+        design_constrains: DesignConstrains,
+        blade_span_frac: BladeSpanFrac,
     ):
-        # Impeller meridional profile
-        self.pt_h1 = init_pts.pt_h1
-        self.pt_h2 = init_pts.pt_h2
-        self.pt_s1 = init_pts.pt_s1
-        self.pt_s2 = init_pts.pt_s2
+        # Meridional profile
+        self.pt_h1 = design_constrains["meridional_curves"]["pt_h1"]
+        self.pt_h2 = design_constrains["meridional_curves"]["pt_h2"]
+        self.pt_s1 = design_constrains["meridional_curves"]["pt_s1"]
+        self.pt_s2 = design_constrains["meridional_curves"]["pt_s2"]
+        self.res = design_constrains["meridional_curves"]["res"]
 
-        # Impeller blade
-        self.t_b = init_blade.t_B
-        self.n_blades = init_blade.n_blades
-        self.theta_start = theta_start
-
-        # Resolutions
-        self.res = res
-        self.inlet_dmain_res = inlet_dmain_res
-        self.outlet_dmain_res = outlet_dmain_res
-
-        # Blade passage
-        self.tip_clrance = tip_clrance
+        # Blade
+        self.n_blades = design_constrains["blade"]["n_blades"]
+        self.theta_direct = design_constrains["blade"]["theta_direct"]
+        self.tip_clrance = design_constrains["blade"]["tip_clrance"]
+        self.theta_start = design_constrains["blade"]["theta_start"]
         self.d_periodic = np.pi / self.n_blades
 
-        # Impeller Inlet/Outlet length
-        self.l_inlet = l_inlet
-        self.l_outlet = l_outlet
+        self.blade_span_frac = blade_span_frac
 
-        # Impeller data
-        self.blade_vals: ImpellerBladeDict = {}
-        self.blade_pass_dmain_vals: ImpBdaryDmainDict = {}
-        self.inlet_dmain_vals: ImpBdaryDmainDict = {}
-        self.outlet_dmain_vals: ImpBdaryDmainDict = {}
-        self.inlet_dmain_stlines: ImpStreamlinesDict = {}
-        self.outlet_dmain_stlines: ImpStreamlinesDict = {}
+        # Inlet/Outlet domain
+        self.inlet_dmain_res = design_constrains["inlet"]["res"]
+        self.l_inlet = design_constrains["inlet"]["l"]
+        self.outlet_dmain_res = design_constrains["outlet"]["res"]
+        self.l_outlet = design_constrains["outlet"]["l"]
 
-    def blade_values_spanwise(
-        self, span_frac_list: list = [0, 1], hooks: Hooks | None = None
-    ) -> None:
+        # Blade values
+        self.blade_vals: ImpBladeVals = {}
+
+        # Domain values
+        self.blade_pass_dmain_vals: ImpDmainVals = {}
+        self.inlet_dmain_vals: ImpDmainVals = {}
+        self.outlet_dmain_vals: ImpDmainVals = {}
+
+        # Streamlines
+        self.inlet_dmain_stlines: ImpDmainStlines = {}
+        self.outlet_dmain_stlines: ImpDmainStlines = {}
+
+    def blade_values_spanwise(self, hooks: Hooks | None = None) -> None:
         """Compute all the values for the meridional profile at stated span fractions."""
-        for span_frac in span_frac_list:
-            if hooks and hooks.on_loading:
-                hooks.on_loading(
-                    f"Calculating blade data values at span fraction = {span_frac}"
-                )
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Calculating blade data values")
 
+        for span_frac, config in self.blade_span_frac.items():
             (x_arr, r_arr), curve_settings = self._get_estimated_streamline_coordinates(
-                span_frac
+                float(span_frac)
             )
             self._blade_values(
+                span_frac=span_frac,
                 x_arr=x_arr,
                 r_arr=r_arr,
-                curve_settings=curve_settings,
-                span_frac=str(span_frac),
+                blade_span_frac_config=config,
             )
+
+            if hooks and hooks.on_stat_change:
+                hooks.on_stat_change(f"{" "*4}Span fraction = {span_frac} Done.")
+
+        if hooks and hooks.on_stat_change:
+            hooks.on_stat_change("")
 
     def _get_estimated_streamline_coordinates(
         self, span_frac: float
@@ -152,6 +147,10 @@ class ImpellerDesign:
         """
 
         def _interpolate_point(span_frac: float, pt_h: Point, pt_s: Point):
+            """
+            Interpolate the point on the streamline at a span fraction from
+            the given point on the streamline at hub and shroud.
+            """
             pt_h_arr, pt_s_arr = np.array(pt_h, dtype=float), np.array(
                 pt_s, dtype=float
             )
@@ -179,12 +178,10 @@ class ImpellerDesign:
 
     def _blade_values(
         self,
+        span_frac: str,
         x_arr: Array1D,
         r_arr: Array1D,
-        span_frac: str,
-        curve_settings: CurveSettings | None = None,
-        i_pt_LE: int = 13,
-        i_pt_TE: int = 50,
+        blade_span_frac_config: BladeConfigAtSpanFrac,
     ) -> None:
         """
         The main function for calculating all the required values for constructing
@@ -200,11 +197,22 @@ class ImpellerDesign:
         i_pt_LE:        Number of points from LE, useful for LE trimming.
         i_pt_TE:        Number of points from TE, useful for TE trimming.
         """
+
+
         # M-Prime (LE to TE)
         m_prime_arr = UnitConverter.axial_to_m_prime(x=x_arr, r=r_arr)
 
+        i_pt_LE = blade_span_frac_config["blade_prof"]["i_pt_LE"]
+        i_pt_TE = blade_span_frac_config["blade_prof"]["i_pt_TE"]
+
         # Angle distribution
-        beta_arr = Blade.get_constant_beta_distribution(m_prime_arr)
+        if blade_span_frac_config["beta"]["distrib"] == "constant":
+            beta_arr = Blade.get_constant_beta_distribution(m_prime_arr)
+        else:
+            ctrl_pts = [[pt[0], np.radians(pt[1])] for pt in blade_span_frac_config["beta"]["ctrl_pts"]]
+            deg = blade_span_frac_config["beta"]["deg"]
+            _, beta_arr = Curves.bspline_coordinates(ctrl_pts, deg, self.res)
+
         camber = Blade.get_theta_distribution_from_beta(
             m_prime_arr=m_prime_arr, beta_arr=beta_arr, theta_start=self.theta_start
         )
@@ -212,9 +220,15 @@ class ImpellerDesign:
         periodic_high = camber + self.d_periodic
 
         # Thickness distribution
-        t_b_dtrib = Blade.get_constant_blade_thickness_distribution(
-            m_prime_arr, self.t_b
-        )
+        if blade_span_frac_config["t_b"]["distrib"] == "constant":
+            t_b = blade_span_frac_config["t_b"]["val"]
+            t_b_dtrib = Blade.get_constant_blade_thickness_distribution(
+                m_prime_arr, t_b
+            )
+        else:
+            ctrl_pts = blade_span_frac_config["t_b"]["ctrl_pts"]
+            deg = blade_span_frac_config["t_b"]["deg"]
+            _, t_b_dtrib = Curves.bspline_coordinates(ctrl_pts, deg, self.res)
 
         # Base blade surface profile
         base_SS = Blade.get_base_SS(
@@ -257,7 +271,6 @@ class ImpellerDesign:
             LE_PS=LE_PS,
             TE_SS=TE_SS,
             TE_PS=TE_PS,
-            curve_settings=curve_settings,
         )
 
     def _add_blade_data(
@@ -277,7 +290,6 @@ class ImpellerDesign:
         LE_PS: Array1D,
         TE_SS: Array1D,
         TE_PS: Array1D,
-        curve_settings: CurveSettings | None,
     ) -> None:
         """
         Add/overwrite the impeller data at the specfied span fraction in this instance
@@ -321,7 +333,6 @@ class ImpellerDesign:
         is_arrays_resolution_match(LE_SS, LE_PS, raise_err=True)
         is_arrays_resolution_match(TE_SS, TE_PS, raise_err=True)
 
-        # Add design values
         self.blade_vals[span_frac] = {
             "x_arr": x_arr,
             "r_arr": r_arr,
@@ -337,10 +348,9 @@ class ImpellerDesign:
             "LE_PS": LE_PS,
             "TE_SS": TE_SS,
             "TE_PS": TE_PS,
-            "curve_settings": curve_settings if curve_settings else None,
         }
 
-    def blade_passage_domain_values(self, hooks: Hooks | None = None):
+    def blade_passage_domain_values(self):
         """
         The hub wall streamwise contour is same as the streamline contour at
         span fraction at 0.
@@ -351,10 +361,8 @@ class ImpellerDesign:
         The blade tip streamwise contour is same as the streamline contour at
         span fraction at 1.
         """
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Processing blade passage domain values")
 
-        def _get_blade_passage_domain_values(surf: Literal["0", "1"]):
+        def _get_blade_passage_domain_values(surf: Literal["0.0", "1.0"]):
             x_arr = self.blade_vals[surf]["x_arr"]
             r_arr = self.blade_vals[surf]["r_arr"]
             mid_pt_arr = self.blade_vals[surf]["camber"]
@@ -363,10 +371,10 @@ class ImpellerDesign:
             return x_arr, r_arr, mid_pt_arr, periodic_low, periodic_high
 
         x_h_arr, r_h_arr, mid_pt_h_arr, periodic_low_h, periodic_high_h = (
-            _get_blade_passage_domain_values("0")
+            _get_blade_passage_domain_values("0.0")
         )
         x_s_arr, r_s_arr, mid_pt_s_arr, periodic_low_s, periodic_high_s = (
-            _get_blade_passage_domain_values("1")
+            _get_blade_passage_domain_values("1.0")
         )
 
         # Hub wall always same as meridional streamline at span_frac = 0
@@ -418,11 +426,8 @@ class ImpellerDesign:
                 periodic_high=periodic_high_s,
             )
 
-    def inlet_domain_values(self, hooks: Hooks | None = None):
+    def inlet_domain_values(self):
         """Inlet domain values consist of it's end walls and streamlines."""
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Calculating inlet domain values")
-
         self._inlet_domain_end_walls()
         self._inlet_domain_streamlines()
 
@@ -471,7 +476,8 @@ class ImpellerDesign:
         surf: Literal["hub_wall", "shroud_wall", "tip_surf"],
     ):
         """
-        Assumtion:
+        Assumtion
+        ---------
         The inlet domain extends from the blade inlet in the axial direction.
         """
         # Axial values
@@ -512,11 +518,8 @@ class ImpellerDesign:
                 "theta_mid_arr": theta_arr,
             }
 
-    def outlet_domain_values(self, hooks: Hooks | None = None):
+    def outlet_domain_values(self):
         """Outlet domain values consist of it's end walls and streamlines."""
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Calculating outlet domain values")
-
         self._outlet_domain_end_walls()
         self._outlet_domain_streamlines()
 
@@ -568,7 +571,8 @@ class ImpellerDesign:
         surf: Literal["hub_wall", "shroud_wall", "tip_surf"],
     ):
         """
-        Assumtion:
+        Assumtion
+        ---------
         The outlet domain extends from the blade outlet in the radial direction.
         """
         # Axial values
@@ -640,14 +644,11 @@ class ImpellerDesign:
             "periodic_high": periodic_high,
         }
 
-    def plot_meridional_profiles(self, hooks: Hooks | None = None) -> None:
-        if hooks and hooks.on_loading:
-            hooks.on_loading("Plotting the meridional profile")
-
+    def plot_meridional_profiles(self) -> None:
         fig, ax = MeridionalPlots.create_meridional_figure()
 
         for key, value in self.blade_vals.items():
-            if key == "1":
+            if key == "1.0":
                 MeridionalPlots.plot_meridional_contour(
                     x_arr=value["x_arr"],
                     r_arr=value["r_arr"],
@@ -656,7 +657,7 @@ class ImpellerDesign:
                     linewidth=1,
                     color="black",
                 )
-            elif key == "0":
+            elif key == "0.0":
                 continue
             else:
                 MeridionalPlots.plot_meridional_contour(
@@ -722,21 +723,14 @@ class ImpellerDesign:
 
         # Meridional boundaries
         MeridionalPlots.plot_meridional_component_axis(
-            x_arr=self.blade_vals["0"]["x_arr"], ax=ax
+            x_arr=self.blade_vals["0.0"]["x_arr"], ax=ax
         )
         MeridionalPlots.plot_inlet_normal(self.pt_h1, self.pt_s1, ax=ax)
         MeridionalPlots.plot_outlet_normal(self.pt_h2, self.pt_s2, ax=ax)
 
         ax.grid()
 
-    def plot_angle_distribution(
-        self, span_frac: float, legend: bool = False, hooks: Hooks | None = None
-    ) -> None:
-        if hooks and hooks.on_loading:
-            hooks.on_loading(
-                f"Plotting blade's angle distributions at span fraction = {span_frac}"
-            )
-
+    def plot_angle_distribution(self, span_frac: float, legend: bool = False) -> None:
         fig, ax = BladePlots2D.create_angle_distribution_figure()
         span_frac_str = str(span_frac)
         imp_design = self.blade_vals[span_frac_str]
@@ -758,14 +752,8 @@ class ImpellerDesign:
             fig.legend()
 
     def plot_blade_profile(
-        self,
-        span_frac: float,
-        legend: bool = False,
-        hooks: Hooks | None = None,
+        self, span_frac: float, legend: bool = False
     ) -> Plot2DList | None:
-        if hooks and hooks.on_loading:
-            hooks.on_loading(f"Plotting blade profile at span fraction = {span_frac}")
-
         fig, ax = BladePlots2D.create_blade_profile_figure()
         span_frac_str = str(span_frac)
         imp_design = self.blade_vals[span_frac_str]

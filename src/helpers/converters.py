@@ -3,7 +3,13 @@
 import numpy as np
 from typing import cast
 
-from .constants import Array1D, Array2D, FloatArrayPair, FloatOrArray, Coords3D
+from src.constants.data_types import (
+    Array1D,
+    Array2D,
+    FloatArrayPair,
+    FloatOrArray,
+    Coords3D,
+)
 
 
 class UnitConverter:
