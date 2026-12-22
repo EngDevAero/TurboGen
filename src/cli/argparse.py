@@ -88,7 +88,7 @@ def _create_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         metavar=("PATH/TO/DIRECTORY"),
-        help="Read config directory",
+        help="Run the calculations in the specified directory",
     )
 
     parser.add_argument(
@@ -150,7 +150,7 @@ def _create_parser() -> argparse.ArgumentParser:
         type=str,
         default=None,
         metavar=("FILENAME"),
-        help="Set filename",
+        help="Specify filename",
     )
 
     return parser
