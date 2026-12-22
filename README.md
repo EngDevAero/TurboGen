@@ -32,8 +32,8 @@ can be displayed as a single passage or as the full component.
 
 ```
 parameters/
-├── blade_span_frac.json
-└── design_constrains.json
+├── design_constrains.json
+└── blade_span_frac.json
 ```
 
 ### `design_constrains.json`
@@ -41,7 +41,7 @@ Defines the global geometry, resolution, and blade layout settings for the desig
 
 #### Sections
 
-**`meridional_curves`:**
+**`meridional_curves`**\
 Controls the hub and shroud meridional profile points and curve resolution.
 | Field | Type | Description |
 | --- | --- | --- |
@@ -49,21 +49,21 @@ Controls the hub and shroud meridional profile points and curve resolution.
 | `pt_h1`, `pt_h2` | `[float, float]` | Blade hub curve start/end points coordinates, `[z, r]`, axial and radial values in metres. |
 | `pt_s1`, `pt_s2` | `[float, float]` | Blade shroud curve start/end points coordinates, `[z, r]`, axial and radial values in metres. |
 
-**`inlet`:**
+**`inlet`**\
 Sets the inlet extension length and resolution of the line.
 | Field | Type | Description |
 | --- | --- | --- |
 | `l` | `float` | Inlet length in metres. |
 | `res` | `int` | Inlet line resolution. |
 
-**`outlet`:**
+**`outlet`**\
 Sets the outlet extension length and resolution of the line.
 | Field | Type | Description |
 | --- | --- | --- |
 | `l` | `float` | Outlet length in metres. |
 | `res` | `int` | Outlet line resolution. |
 
-**`blade`:**
+**`blade`**\
 Configures global blade settings.
 | Field | Type | Description |
 | --- | --- | --- |
@@ -103,14 +103,14 @@ Configures global blade settings.
 Defines span-wise (`0.0` to `1.0`) curve definitions and blade profile point
 inices across the blade span.
 
-#### Requirements
-- **Required keys:** `0.0` and `0.1` must always be present.
-- **Third span fraction:** Include one additional span fraction key between `0.0` and `1.0`, eg. `0.5`.
-- **Optional:** Add extra span fraction keys as needed, must be within `0.0` and `1.0`.
+> #### Requirements
+> **Required keys:** `0.0` and `0.1` must always be present.
+> **Third span fraction:** Include one additional span fraction key between `0.0` and `1.0`, eg. `0.5`.
+> **Optional:** Add extra span fraction keys as needed, must be within `0.0` and `1.0`.
 
 #### Structure Per Span Fraction
 
-**`beta`:**
+**`beta`**\
 Blade angle (beta) curve configuration.
 | Field | Type | Description |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ Blade angle (beta) curve configuration.
 | `deg` | `int` |  The B-spline degree, only when `distrib == bspline`. |
 | `ctrl_pts` | a list of `[float, float]` | List of control points of the B-spline curve, `[streamwise fraction, beta value]`. Note that `streamwise fraction` must be between `0.0` and `1.0`, and `beta value` is in degrees. |
 
-**`t_b`:**
+**`t_b`**\
 Blade thickness curve configuration.
 | Field | Type | Description |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ Blade thickness curve configuration.
 | `deg` | `int` |  The B-spline degree, only when `distrib == bspline`. |
 | `ctrl_pts` | a list of `[float, float]` | List of control points of the B-spline curve, `[streamwise fraction, thickness value]`. Note that `streamwise fraction` must be between `0.0` and `1.0`, and `thickness value` is in metres. |
 
-**`blade_prof`:**
+**`blade_prof`**\
 Blade profile configuration.
 | Field | Type | Description |
 | --- | --- | --- |
@@ -151,8 +151,7 @@ Blade profile configuration.
             ]
         },
         "t_b": {
-            "distrib": "bspline",
-            "deg": 3,
+            "distrib": "bspline", "deg": 3,
             "ctrl_pts": [
                 [0.0, 0.003],
                 [0.2, 0.002],
