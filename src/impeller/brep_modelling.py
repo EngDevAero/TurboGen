@@ -42,17 +42,11 @@ class BREPModelling:
     """
     Parameters
     ----------
-    imp_design_vals: Dictionary containing data values at every calculated span fraction.
-    d_periodic:      Theta value from the camber to periodic boundary (rad).
-    scale:           Scaling factor for component.
-
-    Attributes
-    ----------
-    self.imp_design_vals:  Dictionary containing data values at every calculated span fraction.
-    self.d_periodic:       Theta value from the camber to periodic boundary (rad).
-    self.scale:            Scaling factor for the component.
-    self.brep_params:      Dictionary containing data values required for BREP construction.
-    self.faces: Dictionary containing created BREP components of a single passage.
+    imp_design_vals:    Dictionary containing data values at every calculated span fraction.
+    d_periodic:         Theta value from the camber to periodic boundary (rad).
+    theta_direct:       Theta direction.
+    tip_clrance:        Blade tip clearance (m).
+    scale:              Scaling factor for component.
     """
 
     def __init__(
@@ -60,11 +54,13 @@ class BREPModelling:
         imp_design_vals: ImpDesignVals,
         d_periodic: float,
         theta_direct: RotationDirect,
+        tip_clrance: float | None,
         scale: float = 1000,
     ):
         self.imp_design_vals = imp_design_vals
         self.d_periodic = d_periodic
         self.theta_direct: RotationDirect = theta_direct
+        self.tip_clrance = tip_clrance
         self.scale = scale
 
         self.brep_params: BREPParams = {
@@ -168,23 +164,23 @@ class BREPModelling:
 
         end_walls["hub_camber"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=blade_vals["0"]["x_arr"],
-                r=blade_vals["0"]["r_arr"],
-                theta=self.theta_direct * blade_vals["0"]["camber"],
+                x=blade_vals["0.0"]["x_arr"],
+                r=blade_vals["0.0"]["r_arr"],
+                theta=self.theta_direct * blade_vals["0.0"]["camber"],
             )
         )
         end_walls["tip_camber"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=blade_vals["1"]["x_arr"],
-                r=blade_vals["1"]["r_arr"],
-                theta=self.theta_direct * blade_vals["1"]["camber"],
+                x=blade_vals["1.0"]["x_arr"],
+                r=blade_vals["1.0"]["r_arr"],
+                theta=self.theta_direct * blade_vals["1.0"]["camber"],
             )
         )
         end_walls["shroud_camber"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=blade_pass_dmain_vals["shroud_wall"]["x_arr"],
                 r=blade_pass_dmain_vals["shroud_wall"]["r_arr"],
-                theta=self.theta_direct * blade_vals["1"]["camber"],
+                theta=self.theta_direct * blade_vals["1.0"]["camber"],
             )
         )
 
@@ -203,13 +199,6 @@ class BREPModelling:
                 theta=self.theta_direct * inlet_dmain_vals["hub_wall"]["mid_pt_arr"],
             )
         )
-        end_walls["inlet_tip_mid_sect"] = (
-            CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=inlet_dmain_vals["tip_surf"]["x_arr"],
-                r=inlet_dmain_vals["tip_surf"]["r_arr"],
-                theta=self.theta_direct * inlet_dmain_vals["tip_surf"]["mid_pt_arr"],
-            )
-        )
         end_walls["inlet_shroud_mid_sect"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=inlet_dmain_vals["shroud_wall"]["x_arr"],
@@ -217,6 +206,15 @@ class BREPModelling:
                 theta=self.theta_direct * inlet_dmain_vals["shroud_wall"]["mid_pt_arr"],
             )
         )
+        if self.tip_clrance:
+            end_walls["inlet_tip_mid_sect"] = (
+                CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                    x=inlet_dmain_vals["tip_surf"]["x_arr"],
+                    r=inlet_dmain_vals["tip_surf"]["r_arr"],
+                    theta=self.theta_direct
+                    * inlet_dmain_vals["tip_surf"]["mid_pt_arr"],
+                )
+            )
 
     def _outlet_domain_end_wall_splines(self, outlet_dmain_vals: ImpDmainVals) -> None:
         """
@@ -233,13 +231,6 @@ class BREPModelling:
                 theta=self.theta_direct * outlet_dmain_vals["hub_wall"]["mid_pt_arr"],
             )
         )
-        end_walls["outlet_tip_mid_sect"] = (
-            CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=outlet_dmain_vals["tip_surf"]["x_arr"],
-                r=outlet_dmain_vals["tip_surf"]["r_arr"],
-                theta=self.theta_direct * outlet_dmain_vals["tip_surf"]["mid_pt_arr"],
-            )
-        )
         end_walls["outlet_shroud_mid_sect"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=outlet_dmain_vals["shroud_wall"]["x_arr"],
@@ -248,6 +239,15 @@ class BREPModelling:
                 * outlet_dmain_vals["shroud_wall"]["mid_pt_arr"],
             )
         )
+        if self.tip_clrance:
+            end_walls["outlet_tip_mid_sect"] = (
+                CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                    x=outlet_dmain_vals["tip_surf"]["x_arr"],
+                    r=outlet_dmain_vals["tip_surf"]["r_arr"],
+                    theta=self.theta_direct
+                    * outlet_dmain_vals["tip_surf"]["mid_pt_arr"],
+                )
+            )
 
     def _inlet_domain_streamlines(self, inlet_dmain_stlines: ImpDmainStlines) -> None:
         """
@@ -396,10 +396,10 @@ class BREPModelling:
         ) -> Vertex:
             blade_surfs = self.brep_params["splines"]["blade_surfs"]
             pointers = {
-                "LE_at_hub": ["0", 0],
-                "TE_at_hub": ["0", -1],
-                "LE_at_tip": ["1", 0],
-                "TE_at_tip": ["1", -1],
+                "LE_at_hub": ["0.0", 0],
+                "TE_at_hub": ["0.0", -1],
+                "LE_at_tip": ["1.0", 0],
+                "TE_at_tip": ["1.0", -1],
             }
             span_frac = pointers[pt_name][0]
             pt_idx = pointers[pt_name][1]
@@ -421,71 +421,63 @@ class BREPModelling:
 
     def inlet_domain_faces(self) -> None:
         """
-        Using the inlet domain streamlines to construct the passage faces,
-        and use end wall edges for the shroud faces.
+        Using the inlet domain streamlines to construct the passage faces.
+
+        If tip clearance is specified use end wall edges to create shroud faces.
         """
-        arcs_tip_surf = self._get_leading_trailing_arcs("inlet_tip_surf")
-        arcs_shroud_wall = self._get_leading_trailing_arcs("inlet_shroud_wall")
+        inlet_dmain = self.faces["inlet_dmain"]
 
-        if not (arcs_tip_surf or arcs_shroud_wall):
-            raise ValueError(
-                "Failed to create inlet domain faces: unable to retrieve end walls edges"
-            )
-
-        # Create inlet/outlet faces
         inlet_face = self._get_face_from_streamlines("inlet_dmain", 1)
         outlet_face = self._get_face_from_streamlines("inlet_dmain", 0)
-        shroud_inlet_face = Shell.make_loft(
-            [Wire(arcs_tip_surf[0]), Wire(arcs_shroud_wall[0])], ruled=True
-        )
-        shroud_outlet_face = Shell.make_loft(
-            [Wire(arcs_tip_surf[1]), Wire(arcs_shroud_wall[1])], ruled=True
-        )
-
         inlet_face.label = "inlet_face"
         outlet_face.label = "outlet_face"
-        shroud_inlet_face.label = "shroud_inlet_face"
-        shroud_outlet_face.label = "shroud_outlet_face"
-
-        inlet_dmain = self.faces["inlet_dmain"]
         inlet_dmain["inlet_face"] = inlet_face
         inlet_dmain["outlet_face"] = outlet_face
-        inlet_dmain["shroud_inlet_face"] = shroud_inlet_face
-        inlet_dmain["shroud_outlet_face"] = shroud_outlet_face
+
+        if self.tip_clrance:
+            arcs_shroud_wall = self._get_leading_trailing_arcs("inlet_shroud_wall")
+            arcs_tip_surf = self._get_leading_trailing_arcs("inlet_tip_surf")
+
+            shroud_inlet_face = Shell.make_loft(
+                [Wire(arcs_tip_surf[0]), Wire(arcs_shroud_wall[0])], ruled=True
+            )
+            shroud_outlet_face = Shell.make_loft(
+                [Wire(arcs_tip_surf[1]), Wire(arcs_shroud_wall[1])], ruled=True
+            )
+            shroud_inlet_face.label = "shroud_inlet_face"
+            shroud_outlet_face.label = "shroud_outlet_face"
+            inlet_dmain["shroud_inlet_face"] = shroud_inlet_face
+            inlet_dmain["shroud_outlet_face"] = shroud_outlet_face
 
     def outlet_domain_faces(self) -> None:
         """
-        Using the outlet domain streamlines to construct the faces,
-        and use the end wall edges for the shroud faces.
+        Using the outlet domain streamlines to construct the faces.
+
+        If tip clearance is specified use end wall edges to created shroud faces.
         """
-        arcs_tip_surf = self._get_leading_trailing_arcs("outlet_tip_surf")
-        arcs_shroud_wall = self._get_leading_trailing_arcs("outlet_shroud_wall")
+        outlet_dmain = self.faces["outlet_dmain"]
 
-        if not (arcs_tip_surf or arcs_shroud_wall):
-            raise ValueError(
-                "Failed to create outlet domain faces: unable to retrieve end walls edges"
-            )
-
-        # Create inlet/outlet faces
         inlet_face = self._get_face_from_streamlines("outlet_dmain", 0)
         outlet_face = self._get_face_from_streamlines("outlet_dmain", 1)
-        shroud_inlet_face = Shell.make_loft(
-            [Wire(arcs_tip_surf[0]), Wire(arcs_shroud_wall[0])], ruled=True
-        )
-        shroud_outlet_face = Shell.make_loft(
-            [Wire(arcs_tip_surf[1]), Wire(arcs_shroud_wall[1])], ruled=True
-        )
-
         inlet_face.label = "inlet_face"
         outlet_face.label = "outlet_face"
-        shroud_inlet_face.label = "shroud_inlet_face"
-        shroud_outlet_face.label = "shroud_outlet_face"
-
-        outlet_dmain = self.faces["outlet_dmain"]
         outlet_dmain["inlet_face"] = inlet_face
         outlet_dmain["outlet_face"] = outlet_face
-        outlet_dmain["shroud_inlet_face"] = shroud_inlet_face
-        outlet_dmain["shroud_outlet_face"] = shroud_outlet_face
+
+        if self.tip_clrance:
+            arcs_tip_surf = self._get_leading_trailing_arcs("outlet_tip_surf")
+            arcs_shroud_wall = self._get_leading_trailing_arcs("outlet_shroud_wall")
+
+            shroud_inlet_face = Shell.make_loft(
+                [Wire(arcs_tip_surf[0]), Wire(arcs_shroud_wall[0])], ruled=True
+            )
+            shroud_outlet_face = Shell.make_loft(
+                [Wire(arcs_tip_surf[1]), Wire(arcs_shroud_wall[1])], ruled=True
+            )
+            shroud_inlet_face.label = "shroud_inlet_face"
+            shroud_outlet_face.label = "shroud_outlet_face"
+            outlet_dmain["shroud_inlet_face"] = shroud_inlet_face
+            outlet_dmain["shroud_outlet_face"] = shroud_outlet_face
 
     def _get_face_from_streamlines(
         self, dmain: Literal["inlet_dmain", "outlet_dmain"], idx: Literal[0, 1]
@@ -496,8 +488,8 @@ class BREPModelling:
 
         Parameters
         ----------
-        dmain: Decides whether to get the streamlines from inlet/outlet domain.
-        idx:   Extract the first/final points on the streamline.
+        dmain:  Decides whether to get the streamlines from inlet/outlet domain.
+        idx:    Extract the first/final points on the streamline.
         """
         dmain = self.brep_params["splines"]["stlines"][dmain]
 
@@ -520,19 +512,29 @@ class BREPModelling:
             self._get_periodic_face("inlet_dmain", "main_passage"),
             self._get_periodic_face("blade_pass_dmain", "main_passage"),
             self._get_periodic_face("outlet_dmain", "main_passage"),
-            self._get_periodic_face("inlet_dmain", "shroud_passage"),
-            self._get_periodic_face("blade_pass_dmain", "shroud_passage"),
-            self._get_periodic_face("outlet_dmain", "shroud_passage"),
         ]
 
         labels = [
             "inlet_dmain_periodic_face",
             "blade_dmain_periodic_face",
             "outlet_dmain_periodic_face",
-            "shroud_inlet_dmain_periodic_face",
-            "shroud_blade_dmain_periodic_face",
-            "shroud_outlet_dmain_periodic_face",
         ]
+
+        if self.tip_clrance:
+            faces.extend(
+                [
+                    self._get_periodic_face("inlet_dmain", "shroud_passage"),
+                    self._get_periodic_face("blade_pass_dmain", "shroud_passage"),
+                    self._get_periodic_face("outlet_dmain", "shroud_passage"),
+                ]
+            )
+            labels.extend(
+                [
+                    "shroud_inlet_dmain_periodic_face",
+                    "shroud_blade_dmain_periodic_face",
+                    "shroud_outlet_dmain_periodic_face",
+                ]
+            )
 
         if len(faces) != len(labels):
             raise ValueError(
@@ -586,44 +588,63 @@ class BREPModelling:
 
             return self._get_edge(surf, vertices[0], vertices[1])
 
-        # Retrieve created end walls in the selected domain
-        hub_wall_label, tip_surf_label, shroud_wall_label = (
-            self._get_domain_walls_labels(dmain)
-        )
-        hub_wall = self.faces["end_walls"][hub_wall_label]
-        tip_surf = self.faces["end_walls"][tip_surf_label]
-        shroud_wall = self.faces["end_walls"][shroud_wall_label]
-
-        if dmain == "blade_pass_dmain":
-            # 'blade_pass_dmain' does not have it's own inlet/outlet
-            # faces, use inlet/outlet domain faces instead.
-            dmain1 = "inlet_dmain"
-            dmain2 = "outlet_dmain"
-            if sect == "shroud_passage":
+        def _get_shroud_labels(dmain):
+            if dmain == "blade_pass_dmain":
+                dmain1 = "inlet_dmain"
+                dmain2 = "outlet_dmain"
                 face1 = "shroud_outlet_face"
                 face2 = "shroud_inlet_face"
             else:
-                face1 = "outlet_face"
-                face2 = "inlet_face"
-        else:
-            dmain1 = dmain
-            dmain2 = dmain
-            if sect == "shroud_passage":
+                dmain1 = dmain
+                dmain2 = dmain
                 face1 = "shroud_inlet_face"
                 face2 = "shroud_outlet_face"
+
+            return dmain1, dmain2, face1, face2
+
+        def _get_labels(dmain):
+            if dmain == "blade_pass_dmain":
+                dmain1 = "inlet_dmain"
+                dmain2 = "outlet_dmain"
+                face1 = "outlet_face"
+                face2 = "inlet_face"
             else:
+                dmain1 = dmain
+                dmain2 = dmain
                 face1 = "inlet_face"
                 face2 = "outlet_face"
 
-        # Get end walls edges
-        if sect == "shroud_passage":
-            edge1 = _get_edge_from_wall(tip_surf)
-            edge3 = _get_edge_from_wall(shroud_wall)
-        else:
-            edge1 = _get_edge_from_wall(hub_wall)
-            edge3 = _get_edge_from_wall(tip_surf)
+            return dmain1, dmain2, face1, face2
 
-        # Get face edges
+        labels = self._get_domain_walls_labels(dmain)
+
+        if len(labels) == 3:
+            # Tip clearance is specified
+            hub_wall_label, tip_surf_label, shroud_wall_label = labels
+            hub_wall = self.faces["end_walls"][hub_wall_label]
+            tip_surf = self.faces["end_walls"][tip_surf_label]
+            shroud_wall = self.faces["end_walls"][shroud_wall_label]
+
+            if sect == "shroud_passage":
+                dmain1, dmain2, face1, face2 = _get_shroud_labels(dmain)
+                edge1 = _get_edge_from_wall(tip_surf)
+                edge3 = _get_edge_from_wall(shroud_wall)
+
+            else:
+                dmain1, dmain2, face1, face2 = _get_labels(dmain)
+                edge1 = _get_edge_from_wall(hub_wall)
+                edge3 = _get_edge_from_wall(tip_surf)
+
+        else:
+            # Tip clearance is NOT specified
+            hub_wall_label, shroud_wall_label = labels
+            hub_wall = self.faces["end_walls"][hub_wall_label]
+            shroud_wall = self.faces["end_walls"][shroud_wall_label]
+
+            dmain1, dmain2, face1, face2 = _get_labels(dmain)
+            edge1 = _get_edge_from_wall(hub_wall)
+            edge3 = _get_edge_from_wall(shroud_wall)
+
         edge2 = self._get_face_edge(dmain1, face1)
         edge4 = self._get_face_edge(dmain2, face2)
 
@@ -631,7 +652,7 @@ class BREPModelling:
 
     def _get_domain_walls_labels(
         self, dmain: Literal["inlet_dmain", "blade_pass_dmain", "outlet_dmain"]
-    ) -> tuple[str, str, str]:
+    ) -> tuple[str, str, str] | tuple[str, str]:
         """Point to the correct end wall labels."""
         dmain_pointer = {
             "inlet_dmain": [
@@ -651,7 +672,10 @@ class BREPModelling:
             ],
         }
         dmain_strs = dmain_pointer[dmain]
-        return dmain_strs[0], dmain_strs[1], dmain_strs[2]
+
+        if self.tip_clrance:
+            return dmain_strs[0], dmain_strs[1], dmain_strs[2]
+        return dmain_strs[0], dmain_strs[2]
 
     def _get_face_edge(
         self,
@@ -669,15 +693,22 @@ class BREPModelling:
         dmain: Select the domain which the edge is in.
         face:  Select the inlet/outlet face which the edge is in.
         """
-        hub_wall, tip_surf, shroud_wall = self._get_domain_walls_labels(dmain)
+        labels = self._get_domain_walls_labels(dmain)
+        if len(labels) == 3:
+            hub_wall, tip_surf, shroud_wall = labels
+            label_pointer = {
+                "inlet_face": [hub_wall, tip_surf, "corner_inlet_1"],
+                "outlet_face": [hub_wall, tip_surf, "corner_outlet_1"],
+                "shroud_inlet_face": [tip_surf, shroud_wall, "corner_inlet_1"],
+                "shroud_outlet_face": [tip_surf, shroud_wall, "corner_outlet_1"],
+            }
+        else:
+            hub_wall, shroud_wall = labels
+            label_pointer = {
+                "inlet_face": [hub_wall, shroud_wall, "corner_inlet_1"],
+                "outlet_face": [hub_wall, shroud_wall, "corner_outlet_1"],
+            }
 
-        # Point to the correct label combinations
-        label_pointer = {
-            "inlet_face": [hub_wall, tip_surf, "corner_inlet_1"],
-            "outlet_face": [hub_wall, tip_surf, "corner_outlet_1"],
-            "shroud_inlet_face": [tip_surf, shroud_wall, "corner_inlet_1"],
-            "shroud_outlet_face": [tip_surf, shroud_wall, "corner_outlet_1"],
-        }
         labels = label_pointer[face]
         surf1 = labels[0]
         surf2 = labels[1]
@@ -783,6 +814,9 @@ class BREPModelling:
         Create the inlet domain and its shroud domain as a solid
         using the relevant faces.
         """
+        if not self.tip_clrance:
+            return
+
         end_walls = self.faces["end_walls"]
         inlet_dmain = self.faces["inlet_dmain"]
         periodic_faces = self.faces["periodic_faces"]
@@ -807,6 +841,9 @@ class BREPModelling:
         Create the outlet domain and its shroud domain as a solid
         using the relevant faces.
         """
+        if not self.tip_clrance:
+            return
+
         end_walls = self.faces["end_walls"]
         inlet_dmain = self.faces["outlet_dmain"]
         periodic_faces = self.faces["periodic_faces"]
@@ -831,6 +868,9 @@ class BREPModelling:
         Create the blade passage domain shroud domain as a solid
         using the relevant faces.
         """
+        if not self.tip_clrance:
+            return
+
         end_walls = self.faces["end_walls"]
         inlet_dmain = self.faces["inlet_dmain"]
         outlet_dmain = self.faces["outlet_dmain"]
@@ -938,14 +978,32 @@ class BREPModelling:
             periodic_faces["blade_dmain_periodic_face_2"].faces(),
             periodic_faces["outlet_dmain_periodic_face_1"].faces(),
             periodic_faces["outlet_dmain_periodic_face_2"].faces(),
-            # --- End walls ---
-            end_walls["inlet_tip_surf"]["surf"].faces(),
-            end_walls["tip_surf"]["surf"].faces(),
-            end_walls["outlet_tip_surf"]["surf"].faces(),
-            end_walls["hub_wall"]["surf"].faces(),
-            end_walls["inlet_hub_wall"]["surf"].faces(),
-            end_walls["outlet_hub_wall"]["surf"].faces(),
         ]
+        if self.tip_clrance:
+            sources.extend(
+                [
+                    # --- End walls ---
+                    end_walls["inlet_tip_surf"]["surf"].faces(),
+                    end_walls["tip_surf"]["surf"].faces(),
+                    end_walls["outlet_tip_surf"]["surf"].faces(),
+                    end_walls["hub_wall"]["surf"].faces(),
+                    end_walls["inlet_hub_wall"]["surf"].faces(),
+                    end_walls["outlet_hub_wall"]["surf"].faces(),
+                ]
+            )
+        else:
+            sources.extend(
+                [
+                    # --- End walls ---
+                    end_walls["inlet_shroud_wall"]["surf"].faces(),
+                    end_walls["shroud_wall"]["surf"].faces(),
+                    end_walls["outlet_shroud_wall"]["surf"].faces(),
+                    end_walls["hub_wall"]["surf"].faces(),
+                    end_walls["inlet_hub_wall"]["surf"].faces(),
+                    end_walls["outlet_hub_wall"]["surf"].faces(),
+                ]
+            )
+
         faces = [face for s in sources for face in s.faces()]
         shell = Shell(faces)
         solid = Solid(shell)
@@ -975,14 +1033,17 @@ class BREPModelling:
     def show_component(self, groups):
         show(groups)
 
-    def export_component(self, components: list[Compound], file_name: str):
-        export_step(components, file_name)
-
-    def export_for_mesh(self, file_name: str, hooks: Hooks | None = None):
+    def export_for_mesh(
+        self,
+        file_name: str | None = None,
+        hooks: Hooks | None = None,
+    ):
         """
         Export the periodic passage as STEP format that is ready for meshing by
         fusing all domain (except the blade component) as a single solid.
         """
+        if not file_name:
+            file_name = "single_passage.step"
         solids = self._get_valid_solids(hooks=hooks)
         fused = self._fuse_single_passage_solids(solids, hooks=hooks)
 

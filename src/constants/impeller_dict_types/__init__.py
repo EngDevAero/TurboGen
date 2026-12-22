@@ -1,6 +1,5 @@
 from .initial_setup import (
     PlotSettings,
-    MeridionalCurves,
     DesignConstrains,
     BladeConfigAtSpanFrac,
     BladeSpanFrac,
@@ -19,7 +18,6 @@ from .brep import BREPParams
 
 __all__ = [
     "PlotSettings",
-    "MeridionalCurves",
     "DesignConstrains",
     "BladeConfigAtSpanFrac",
     "BladeSpanFrac",

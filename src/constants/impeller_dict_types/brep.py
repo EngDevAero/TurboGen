@@ -2,6 +2,7 @@ from typing import TypedDict
 
 from ..data_types import Coords3D
 
+
 class BREPBladeSurfs(TypedDict):
     SS: Coords3D
     PS: Coords3D
@@ -23,10 +24,6 @@ class BREPSplines(TypedDict):
     blade_surfs: dict[str, BREPBladeSurfs]
     end_walls: BREPEndWalls
     stlines: dict
-
-
-# class BREPSinglePassage(TypedDict):
-#     d_theta: float
 
 
 class BREPParams(TypedDict):

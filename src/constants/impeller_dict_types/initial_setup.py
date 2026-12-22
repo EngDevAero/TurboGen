@@ -1,15 +1,17 @@
 from dataclasses import dataclass
+from typing import TypedDict
 
-from src.constants.literal_types import RotationDirect
-
-
-@dataclass
-class PlotSettings:
-    grid_dens: int = 30
+from src.constants.literal_types import RotationDirect, CurveTypes
+from ..data_types import Point
 
 
 @dataclass
-class MeridionalCurves:
+class PlotSettings(TypedDict):
+    grid_dens: int
+
+
+@dataclass
+class _MeridionalCurves(TypedDict):
     """
     Parameters
     ----------
@@ -19,21 +21,21 @@ class MeridionalCurves:
     pt_s2: x and y Coordinates of shroud outlet location (m).
     """
 
-    pt_h1: list[float]
-    pt_h2: list[float]
-    pt_s1: list[float]
-    pt_s2: list[float]
+    pt_h1: Point
+    pt_h2: Point
+    pt_s1: Point
+    pt_s2: Point
     res: int
 
 
 @dataclass
-class InletOutletParams:
+class _InletOutletParams(TypedDict):
     l: float
     res: int
 
 
 @dataclass
-class BladeConstrains:
+class _BladeConstrains(TypedDict):
     """
     Parameters
     ----------
@@ -45,20 +47,20 @@ class BladeConstrains:
 
     n_blades: int
     theta_direct: RotationDirect
-    tip_clrance: float
-    theta_start: float = 0
+    tip_clrance: float | None
+    theta_start: float
 
 
 @dataclass
-class DesignConstrains:
-    meridional_curves: MeridionalCurves
-    inlet: InletOutletParams
-    outlet: InletOutletParams
-    blade: BladeConstrains
+class DesignConstrains(TypedDict):
+    meridional_curves: _MeridionalCurves
+    inlet: _InletOutletParams
+    outlet: _InletOutletParams
+    blade: _BladeConstrains
 
 
 @dataclass
-class BladeProfile:
+class _BladeProfile(TypedDict):
     """
     Parameters
     ----------
@@ -72,11 +74,22 @@ class BladeProfile:
     i_pt_TE: int
 
 
+class _CurveConfig(TypedDict):
+    distrib: CurveTypes
+
+    # If 'distrib' == 'constant'
+    val: float
+
+    # If 'distrib' == 'bspline'
+    deg: int
+    ctrl_pts: list[list]
+
+
 @dataclass
-class BladeConfigAtSpanFrac:
-    beta: dict[str, str | int | list]
-    t_b: dict[str, str | int | list]
-    blade_prof: BladeProfile
+class BladeConfigAtSpanFrac(TypedDict):
+    beta: _CurveConfig
+    t_b: _CurveConfig
+    blade_prof: _BladeProfile
 
 
 BladeSpanFrac = dict[str, BladeConfigAtSpanFrac]

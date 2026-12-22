@@ -1,5 +1,8 @@
 from typing import Literal, TypeAlias
 
+DesignConstrainFileString = "design_constrains.json"
+BladeSpanFracFileString = "blade_span_frac.json"
+
 CurveTypes = Literal["constant", "bspline"]
 
 RotationDirect = Literal[1, -1]

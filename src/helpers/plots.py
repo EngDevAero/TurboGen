@@ -22,7 +22,6 @@ from src.constants.plot_types import (
     AxesFigure3D,
     FigComponents3D,
 )
-from src.constants.impeller_dict_types import MeridionalCurves
 
 
 class MeridionalPlots:
@@ -301,9 +300,7 @@ class BladePlots3D:
         ax.plot(x, y, z, **settings)
 
     @staticmethod
-    def get_axes_limit(
-        imp_design, f: float = 1.3
-    ) -> float:
+    def get_axes_limit(imp_design, f: float = 1.3) -> float:
         xmax = max(imp_design.pt_h2[1], imp_design.pt_s2[1])
         zmax = max(imp_design.pt_h2[0], imp_design.pt_s2[0])
         zmin = min(imp_design.pt_h1[0], imp_design.pt_s1[0])

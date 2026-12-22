@@ -96,7 +96,7 @@ class RunSequences:
     @staticmethod
     def get_calc_3D_parameters(
         imp_design: ImpellerDesign,
-        plot_check_span_wise: bool = False,
+        plot_check_span: bool = False,
         plot_single_pass: bool = False,
         plot_full_imp: bool = False,
         stream_frac_list: list[float] | None = None,
@@ -112,6 +112,7 @@ class RunSequences:
             grid_dens=10,
             theta_direct=imp_design.theta_direct,
             n_blades=imp_design.n_blades,
+            tip_clrance=imp_design.tip_clrance,
             blade_vals=imp_design.blade_vals,
             d_periodic=imp_design.d_periodic,
         )
@@ -127,7 +128,10 @@ class RunSequences:
             if stat_change:
                 stat_change(f"{" "*4}Done.\n")
 
-            imp_gen.spline_spanwise("cubic")
+            method = "cubic"
+            if hooks and hooks.on_loading:
+                hooks.on_loading(f"Creating spline spanwise: method = '{method}'")
+            imp_gen.spline_spanwise(method)
             if stat_change:
                 stat_change(f"{" "*4}Done.\n")
 
@@ -163,7 +167,7 @@ class RunSequences:
         _surfaces_coordinates()
         imp_gen.convert_to_cartesian_3d(hooks=hooks)
 
-        if plot_check_span_wise:
+        if plot_check_span:
             RunSequences.plot_check_span_wise(
                 imp_design, imp_gen, stream_frac_list, hooks=hooks
             )
@@ -261,6 +265,8 @@ class RunSequences:
             imp_design_vals=imp_gen.imp_design_vals,
             d_periodic=imp_design.d_periodic,
             theta_direct=imp_design.theta_direct,
+            tip_clrance=imp_design.tip_clrance,
+            scale=1000,
         )
         brep_modelling.load_splines(
             imp_design.blade_vals,
@@ -331,6 +337,14 @@ class RunSequences:
             stat_change(f"{" "*4}Main passage Done.")
 
         stat_change("") if stat_change else None
+
+        if hooks and hooks.on_loading:
+            hooks.on_loading("Grouping all single passage solids")
+        solids = brep_modelling.group_all_solids()
+        if stat_change:
+            stat_change(f"{" "*4}Done.\n")
+
+        brep_modelling.show_component(solids)
 
         return brep_modelling
 

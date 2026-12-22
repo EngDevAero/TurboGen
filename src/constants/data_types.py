@@ -3,7 +3,7 @@ import numpy.typing as npt
 import numpy as np
 
 # Coordinate points
-Point = tuple[float, float]
+Point = list[float]
 Points = list[Point]
 
 # 1D

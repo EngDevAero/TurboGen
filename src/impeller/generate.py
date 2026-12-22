@@ -38,33 +38,12 @@ class ImpellerGeneration:
     """
     Parameters
     ----------
-    grid_dens:    Grid density of the 3D geometry.
-    theta_direct: Theta direction.
-    n_blades:     Number of blades.
-    d_periodic:   Theta value from the camber to periodic boundary (rad).
-    blade_vals:   Impeller blade design values.
-
-    Attributes
-    ----------
-    self.grid_dens:    Grid density of the 3D geometry.
-    self.theta_direct: Rotational direction of theta.
-    self.n_blades:     Number of blades.
-    self.d_periodic:   Theta value from the camber to periodic boundary (rad).
-    # --- Design values ---
-    self.imp_design_vals:          Imported design data from the impeller design process instance's
-                                   dictionary with LE and TE trimming applied, that is ready for
-                                   pre-processing prior the 3D geometry generation.
-    self._imp_design_vals_ordered: Ordered values by increasing span fraction.
-    # --- Component values ---
-    self.imp_gen_val: Processed and ordered cylindrical coordinate values that is ready
-                      for the converstion to Cartesian coordinate values.
-    self.imp_3d:      3D cartesian coordinates of the blade.
-    # --- Domain values ---
-    self.blade_dmain_vals:  x, r and theta coordinates of the end walls at the blade domain.
-    self.inlet_dmain_vals:  x, r and theta coordinates of the end walls at the inlet domain.
-    self.outlet_dmain_vals: x, r and theta coordinates of the end walls at the outlet domain.
-    # --- Inlet/Outlet surface values ---
-    self.in_out_surf_vals: x, r and theta coordinates of the inlet/outlet surfaces.
+    grid_dens:      Grid density of the 3D geometry.
+    theta_direct:   Theta direction.
+    n_blades:       Number of blades.
+    tip_clrance:    Blade tip clearance (m).
+    d_periodic:     Theta value from the camber to periodic boundary (rad).
+    blade_vals:     Impeller blade design values.
     """
 
     def __init__(
@@ -72,12 +51,14 @@ class ImpellerGeneration:
         grid_dens: int,
         theta_direct: RotationDirect,
         n_blades: int,
+        tip_clrance: float | None,
         d_periodic: float,
         blade_vals: ImpBladeVals,
     ):
         self.grid_dens = grid_dens
         self.theta_direct = theta_direct
         self.n_blades = n_blades
+        self.tip_clrance = tip_clrance
         self.d_periodic = d_periodic
 
         # Design values
@@ -221,38 +202,39 @@ class ImpellerGeneration:
         outlet_dmain_vals: ImpDmainVals,
     ):
         """Calculate the cylindrical coordinates for both the hub and shroud wall."""
-        # Blade passage domain
+        # Hub
+        self.inlet_dmain_vals["hub_wall"] = self._get_end_wall_coordinates(
+            inlet_dmain_vals, "hub_wall"
+        )
         self.blade_dmain_vals["hub_wall"] = self._get_end_wall_coordinates(
             blade_pass_dmain_vals, "hub_wall"
+        )
+        self.outlet_dmain_vals["hub_wall"] = self._get_end_wall_coordinates(
+            outlet_dmain_vals, "hub_wall"
+        )
+
+        # Shroud
+        self.inlet_dmain_vals["shroud_wall"] = self._get_end_wall_coordinates(
+            inlet_dmain_vals, "shroud_wall"
         )
         self.blade_dmain_vals["shroud_wall"] = self._get_end_wall_coordinates(
             blade_pass_dmain_vals, "shroud_wall"
         )
-        self.blade_dmain_vals["tip_surf"] = self._get_end_wall_coordinates(
-            blade_pass_dmain_vals, "tip_surf"
-        )
-
-        # Inlet domain
-        self.inlet_dmain_vals["hub_wall"] = self._get_end_wall_coordinates(
-            inlet_dmain_vals, "hub_wall"
-        )
-        self.inlet_dmain_vals["shroud_wall"] = self._get_end_wall_coordinates(
-            inlet_dmain_vals, "shroud_wall"
-        )
-        self.inlet_dmain_vals["tip_surf"] = self._get_end_wall_coordinates(
-            inlet_dmain_vals, "tip_surf"
-        )
-
-        # Outlet domain
-        self.outlet_dmain_vals["hub_wall"] = self._get_end_wall_coordinates(
-            outlet_dmain_vals, "hub_wall"
-        )
         self.outlet_dmain_vals["shroud_wall"] = self._get_end_wall_coordinates(
             outlet_dmain_vals, "shroud_wall"
         )
-        self.outlet_dmain_vals["tip_surf"] = self._get_end_wall_coordinates(
-            outlet_dmain_vals, "tip_surf"
-        )
+
+        # Tip
+        if self.tip_clrance:
+            self.blade_dmain_vals["tip_surf"] = self._get_end_wall_coordinates(
+                blade_pass_dmain_vals, "tip_surf"
+            )
+            self.inlet_dmain_vals["tip_surf"] = self._get_end_wall_coordinates(
+                inlet_dmain_vals, "tip_surf"
+            )
+            self.outlet_dmain_vals["tip_surf"] = self._get_end_wall_coordinates(
+                outlet_dmain_vals, "tip_surf"
+            )
 
     def _get_end_wall_coordinates(
         self,
@@ -318,10 +300,16 @@ class ImpellerGeneration:
         hub_periodic_low = dmain_vals["hub_wall"]["periodic_low"][col]
         hub_periodic_high = dmain_vals["hub_wall"]["periodic_high"][col]
 
-        x_t_dmain = dmain_vals["tip_surf"]["x_arr"][col]
-        r_t_dmain = dmain_vals["tip_surf"]["r_arr"][col]
-        tip_periodic_low = dmain_vals["tip_surf"]["periodic_low"][col]
-        tip_periodic_high = dmain_vals["tip_surf"]["periodic_high"][col]
+        if self.tip_clrance:
+            x_t_dmain = dmain_vals["tip_surf"]["x_arr"][col]
+            r_t_dmain = dmain_vals["tip_surf"]["r_arr"][col]
+            tip_periodic_low = dmain_vals["tip_surf"]["periodic_low"][col]
+            tip_periodic_high = dmain_vals["tip_surf"]["periodic_high"][col]
+        else:
+            x_t_dmain = dmain_vals["shroud_wall"]["x_arr"][col]
+            r_t_dmain = dmain_vals["shroud_wall"]["r_arr"][col]
+            tip_periodic_low = dmain_vals["shroud_wall"]["periodic_low"][col]
+            tip_periodic_high = dmain_vals["shroud_wall"]["periodic_high"][col]
 
         span = self.imp_gen_val["span_dens"]
         x_pts = x_h_dmain + span * (x_t_dmain - x_h_dmain)
@@ -422,6 +410,8 @@ class ImpellerGeneration:
         Calculate the inlet/outlet surfaces between the blade tip and the shroud
         of the inlet/outlet domains.
         """
+        if not self.tip_clrance:
+            return
 
         def _get_coordinates(
             hub_dmain_vals,
@@ -566,8 +556,10 @@ class ImpellerGeneration:
         )
 
     def _blade_end_walls_to_cartesian_3D(self, n_blade: int, pitch: float):
-        # Blade domain
+        # Hub
+        inlet_hub_wall = self.inlet_dmain_vals["hub_wall"]
         hub_wall = self.blade_dmain_vals["hub_wall"]
+        outlet_hub_wall = self.outlet_dmain_vals["hub_wall"]
         self.imp_3d[str(n_blade)]["hub_wall"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=hub_wall[0],
@@ -575,25 +567,6 @@ class ImpellerGeneration:
                 theta=self.theta_direct * (hub_wall[2] + pitch),
             )
         )
-        tip_surf = self.blade_dmain_vals["tip_surf"]
-        self.imp_3d[str(n_blade)]["tip_surf"] = (
-            CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=tip_surf[0],
-                r=tip_surf[1],
-                theta=self.theta_direct * (tip_surf[2] + pitch),
-            )
-        )
-        shroud_wall = self.blade_dmain_vals["shroud_wall"]
-        self.imp_3d[str(n_blade)]["shroud_wall"] = (
-            CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=shroud_wall[0],
-                r=shroud_wall[1],
-                theta=self.theta_direct * (shroud_wall[2] + pitch),
-            )
-        )
-
-        # Inlet domain
-        inlet_hub_wall = self.inlet_dmain_vals["hub_wall"]
         self.imp_3d[str(n_blade)]["inlet_hub_wall"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=inlet_hub_wall[0],
@@ -601,25 +574,6 @@ class ImpellerGeneration:
                 theta=self.theta_direct * (inlet_hub_wall[2] + pitch),
             )
         )
-        inlet_tip_surf = self.inlet_dmain_vals["tip_surf"]
-        self.imp_3d[str(n_blade)]["inlet_tip_surf"] = (
-            CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=inlet_tip_surf[0],
-                r=inlet_tip_surf[1],
-                theta=self.theta_direct * (inlet_tip_surf[2] + pitch),
-            )
-        )
-        inlet_shroud_wall = self.inlet_dmain_vals["shroud_wall"]
-        self.imp_3d[str(n_blade)]["inlet_shroud_wall"] = (
-            CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=inlet_shroud_wall[0],
-                r=inlet_shroud_wall[1],
-                theta=self.theta_direct * (inlet_shroud_wall[2] + pitch),
-            )
-        )
-
-        # Outlet domain
-        outlet_hub_wall = self.outlet_dmain_vals["hub_wall"]
         self.imp_3d[str(n_blade)]["outlet_hub_wall"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=outlet_hub_wall[0],
@@ -627,15 +581,25 @@ class ImpellerGeneration:
                 theta=self.theta_direct * (outlet_hub_wall[2] + pitch),
             )
         )
-        outlet_tip_surf = self.outlet_dmain_vals["tip_surf"]
-        self.imp_3d[str(n_blade)]["outlet_tip_surf"] = (
+
+        # Shroud
+        inlet_shroud_wall = self.inlet_dmain_vals["shroud_wall"]
+        shroud_wall = self.blade_dmain_vals["shroud_wall"]
+        outlet_shroud_wall = self.outlet_dmain_vals["shroud_wall"]
+        self.imp_3d[str(n_blade)]["inlet_shroud_wall"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=outlet_tip_surf[0],
-                r=outlet_tip_surf[1],
-                theta=self.theta_direct * (outlet_tip_surf[2] + pitch),
+                x=inlet_shroud_wall[0],
+                r=inlet_shroud_wall[1],
+                theta=self.theta_direct * (inlet_shroud_wall[2] + pitch),
             )
         )
-        outlet_shroud_wall = self.outlet_dmain_vals["shroud_wall"]
+        self.imp_3d[str(n_blade)]["shroud_wall"] = (
+            CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                x=shroud_wall[0],
+                r=shroud_wall[1],
+                theta=self.theta_direct * (shroud_wall[2] + pitch),
+            )
+        )
         self.imp_3d[str(n_blade)]["outlet_shroud_wall"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
                 x=outlet_shroud_wall[0],
@@ -643,6 +607,33 @@ class ImpellerGeneration:
                 theta=self.theta_direct * (outlet_shroud_wall[2] + pitch),
             )
         )
+
+        # Tip
+        if self.tip_clrance:
+            inlet_tip_surf = self.inlet_dmain_vals["tip_surf"]
+            tip_surf = self.blade_dmain_vals["tip_surf"]
+            outlet_tip_surf = self.outlet_dmain_vals["tip_surf"]
+            self.imp_3d[str(n_blade)]["tip_surf"] = (
+                CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                    x=tip_surf[0],
+                    r=tip_surf[1],
+                    theta=self.theta_direct * (tip_surf[2] + pitch),
+                )
+            )
+            self.imp_3d[str(n_blade)]["inlet_tip_surf"] = (
+                CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                    x=inlet_tip_surf[0],
+                    r=inlet_tip_surf[1],
+                    theta=self.theta_direct * (inlet_tip_surf[2] + pitch),
+                )
+            )
+            self.imp_3d[str(n_blade)]["outlet_tip_surf"] = (
+                CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                    x=outlet_tip_surf[0],
+                    r=outlet_tip_surf[1],
+                    theta=self.theta_direct * (outlet_tip_surf[2] + pitch),
+                )
+            )
 
     def _inlet_outlet_surfaces_to_cartesian_3D(self, n_blade: int, pitch: float):
         # Inlet/outlet surfaces

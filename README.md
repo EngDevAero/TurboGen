@@ -25,7 +25,3 @@ can be displayed as a single passage or as the full component.
 
 ### Boundary Representation (BREP)
 - Export the 3D geometry as `.step`, compatable with CAD tools.
-
-## Roadmap
-- Customisable blade angle and thickness distributions.
-- CLI components.

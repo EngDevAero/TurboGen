@@ -62,7 +62,7 @@ class Interface:
         stat_change("")
         stat_change(f"BLADE")
         stat_change(f"{' '*4}Number of blades : {blade['n_blades']}")
-        stat_change(f"{' '*4}Tip clearance (m): {blade['tip_clrance']}")
+        stat_change(f"{' '*4}Tip clearance (m): {blade.get('tip_clrance', 'None')}")
         stat_change(f"{' '*4}Theta direction  : {blade['theta_direct']}")
         stat_change("")
 
