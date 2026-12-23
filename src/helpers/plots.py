@@ -32,7 +32,7 @@ class MeridionalPlots:
         fig, ax = plt.subplots()
         ax.axis("equal")
         ax.set_xlabel("x-axial (m)")
-        ax.set_ylabel("radius (m)")
+        ax.set_ylabel("Radius (m)")
         return fig, ax
 
     @staticmethod
@@ -42,16 +42,7 @@ class MeridionalPlots:
         ax: AxesFigure2D,
         **line_kwargs,
     ) -> None:
-        """
-        Plot the meridional contour (x, r) at a specified span fraction.
-
-        Parameters
-        ----------
-        x_arr:         Axial values (m).
-        r_arr:         Radial values (m).
-        span_frac:     Span fraction.
-        **line_kwargs: Line settings.
-        """
+        """Plot the meridional contour (x, r) at a specified span fraction."""
         settings = {}
         settings.update(line_kwargs)
         ax.plot(x_arr, r_arr, **settings)
@@ -92,22 +83,39 @@ class BladePlots2D:
     def create_angle_distribution_figure() -> FigComponents2D:
         fig, ax = plt.subplots()
         ax.set_xlabel("M-Prime (LE to TE)")
-        ax.set_ylabel("Angle (deg)")
+        ax.set_ylabel(r"Theta $\theta$ (deg)")
+        return fig, ax
+
+    @staticmethod
+    def create_thickness_distribution_figure() -> FigComponents2D:
+        fig, ax = plt.subplots()
+        ax.set_xlabel("M-Prime (LE to TE)")
+        ax.set_ylabel(r"Blade thickness $t_b$ (m)")
         return fig, ax
 
     @staticmethod
     def create_blade_profile_figure() -> FigComponents2D:
         fig, ax = plt.subplots()
         ax.set_xlabel("M-Prime (LE to TE)")
-        ax.set_ylabel("Theta (deg)")
+        ax.set_ylabel(r"Theta $\theta$ (deg)")
         return fig, ax
 
     @staticmethod
     def create_span_profile_figure() -> FigComponents2D:
         fig, ax = plt.subplots()
         ax.set_xlabel("Span fraction")
-        ax.set_ylabel("Theta (deg)")
+        ax.set_ylabel(r"Theta $\theta$ (deg)")
         return fig, ax
+
+    @staticmethod
+    def plot_control_points(
+        m_prime_arr: Array1D, ctrl_pts: list[list], ax: AxesFigure2D
+    ):
+        m_prime = [pt[0] * m_prime_arr[-1] for pt in ctrl_pts]
+        deg = [np.degrees(pt[1]) for pt in ctrl_pts]
+        label = "B-spline control points"
+
+        ax.plot(m_prime, deg, "x", color="k", linestyle="dotted", label=label)
 
     @staticmethod
     def plot_beta_distribution_at_span_fraction(
@@ -118,21 +126,12 @@ class BladePlots2D:
         disp_beta_unit: Literal["deg", "rad"] = "deg",
         disp_chord_unit: Literal["m_prime"] = "m_prime",
     ) -> None:
-        """
-        Plot the beta distribution (M-Prime, beta) at a specified span fraction.
-
-        Parameters
-        ----------
-        m_prime_arr:   M-Prime from LE to TE.
-        beta:      Beta values across M-Prime (rad).
-        span_frac: Span fraction.
-        """
         # Unit convertion
         if disp_beta_unit == "deg":
             beta_arr = UnitConverter.rad_to_deg(rad=beta_arr)
 
-        label = f"Beta at span fraction = {span_frac}"
-        ax.plot(m_prime_arr, beta_arr, "cyan", label=label)
+        label = rf"$\beta$ at span fraction = {span_frac}"
+        ax.plot(m_prime_arr, beta_arr, "b", label=label)
 
     @staticmethod
     def plot_blade_camber_at_span_fraction(
@@ -143,21 +142,23 @@ class BladePlots2D:
         disp_theta_unit: Literal["deg", "rad"] = "deg",
         disp_chord_unit: Literal["m_prime"] = "m_prime",
     ) -> None:
-        """
-        Plot the Blade camber (M-Prime, theta) at a specified span fraction.
-
-        Parameters
-        ----------
-        m_prime_arr:   M-Prime from LE to TE.
-        theta:     Theta values across M-Prime (rad).
-        span_frac: Span fraction.
-        """
         # Unit convertion
         if disp_theta_unit == "deg":
             camber = UnitConverter.rad_to_deg(rad=camber)
 
-        label = f"Blade camber at span fraction = {span_frac}"
-        ax.plot(m_prime_arr, camber, "b--", label=label)
+        label = f"Camber at span fraction = {span_frac}"
+        ax.plot(m_prime_arr, camber, "cyan", label=label)
+
+    @staticmethod
+    def plot_blade_thickness_at_span_fraction(
+        m_prime_arr: Array1D,
+        t_b_arr: Array1D,
+        span_frac: str,
+        ax: AxesFigure2D,
+        disp_chord_unit: Literal["m_prime"] = "m_prime",
+    ) -> None:
+        label = rf"$t_b$ at span fraction = {span_frac}"
+        ax.plot(m_prime_arr, t_b_arr, "b", label=label)
 
     @staticmethod
     def plot_blade_profile_at_span_fraction(
@@ -172,19 +173,7 @@ class BladePlots2D:
         disp_ang_unit: Literal["deg", "rad"] = "deg",
         disp_chord_unit: Literal["m_prime"] = "m_prime",
     ) -> None:
-        """
-        Plot the blade profile at a specified span fraction.
-
-        Parameters
-        ----------
-        m_prime_arr:     M-Prime from LE to TE.
-        camber: Theta distribution of the blade camber across M-Prime (deg).
-        base_SS:     Base suction surface theta values across M-Prime (deg).
-        base_PS:     Base pressure surface theta values across M-Prime (deg).
-        SS:          Suction surface of the blade.
-        PS:          Pressure surface of the blade.
-        span_frac:   Span fraction.
-        """
+        """Plot the blade profile at a specified span fraction."""
         if disp_ang_unit == "deg":
             camber = UnitConverter.rad_to_deg(rad=camber)
             base_SS = UnitConverter.rad_to_deg(rad=base_SS)
@@ -219,6 +208,7 @@ class BladePlots2D:
         ax: AxesFigure2D,
         disp_ang_unit: Literal["deg", "rad"] = "deg",
     ) -> None:
+        """Plot the spanwise spline at a specified stream fraction."""
         if disp_ang_unit == "deg":
             SS_dens = UnitConverter.rad_to_deg(rad=SS_dens)
             PS_dens = UnitConverter.rad_to_deg(rad=PS_dens)

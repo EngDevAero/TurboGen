@@ -736,10 +736,19 @@ class ImpellerDesign:
 
         ax.grid()
 
-    def plot_angle_distribution(self, span_frac: float, legend: bool = False) -> None:
+    def plot_angle_distribution(
+        self,
+        span_frac: float,
+        blade_span_frac_config: BladeConfigAtSpanFrac,
+        legend: bool = True,
+    ) -> None:
         fig, ax = BladePlots2D.create_angle_distribution_figure()
         span_frac_str = str(span_frac)
         imp_design = self.blade_vals[span_frac_str]
+
+        beta = blade_span_frac_config["beta"]
+        ctrl_pts = [[pt[0], np.radians(pt[1])] for pt in beta["ctrl_pts"]]
+
         BladePlots2D.plot_beta_distribution_at_span_fraction(
             m_prime_arr=imp_design["m_prime_arr"],
             beta_arr=imp_design["beta_arr"],
@@ -752,14 +761,47 @@ class ImpellerDesign:
             span_frac=span_frac_str,
             ax=ax,
         )
+        BladePlots2D.plot_control_points(
+            m_prime_arr=imp_design["m_prime_arr"],
+            ctrl_pts=ctrl_pts,
+            ax=ax,
+        )
 
         ax.grid()
         if legend:
             fig.legend()
 
-    def plot_blade_profile(
-        self, span_frac: float, legend: bool = False
-    ) -> Plot2DList | None:
+    def plot_blade_thickness_curve(
+        self,
+        span_frac: float,
+        blade_span_frac_config: BladeConfigAtSpanFrac,
+        legend: bool = True,
+    ) -> None:
+        span_frac_str = str(span_frac)
+        imp_design = self.blade_vals[span_frac_str]
+        t_b = blade_span_frac_config["t_b"]
+
+        t_b = blade_span_frac_config["t_b"]
+        ctrl_pts = [[pt[0], np.radians(pt[1])] for pt in t_b["ctrl_pts"]]
+
+        fig, ax = BladePlots2D.create_thickness_distribution_figure()
+        BladePlots2D.plot_blade_thickness_at_span_fraction(
+            m_prime_arr=imp_design["m_prime_arr"],
+            t_b_arr=imp_design["t_b_dtrib"],
+            span_frac=str(span_frac),
+            ax=ax,
+        )
+        BladePlots2D.plot_control_points(
+            m_prime_arr=imp_design["m_prime_arr"],
+            ctrl_pts=ctrl_pts,
+            ax=ax,
+        )
+
+        ax.grid()
+        if legend:
+            fig.legend()
+
+    def plot_blade_profile(self, span_frac: float, legend: bool = False) -> None:
         fig, ax = BladePlots2D.create_blade_profile_figure()
         span_frac_str = str(span_frac)
         imp_design = self.blade_vals[span_frac_str]

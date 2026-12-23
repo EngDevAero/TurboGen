@@ -11,7 +11,7 @@ dependencies = [
     "build123d>=0.13.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.4",
-    "ocp-viewer>=1.3.0",
     "ocp-vscode>=4.3.0",
+    "pyvista[all]>=0.49.3",
     "scipy>=1.18.1",
 ]

@@ -20,7 +20,7 @@ from build123d import (
     Face,
     loft,
 )
-from ocp_viewer import show
+
 from typing import Literal
 import numpy as np
 import copy
@@ -962,47 +962,17 @@ class BREPModelling:
         passage domain includes the inlet domain, blade passage domain and outlet
         domain. Note that all shroud passages are NOT included.
         """
-        end_walls = self.faces["end_walls"]
-        inlet_dmain = self.faces["inlet_dmain"]
-        outlet_dmain = self.faces["outlet_dmain"]
-        periodic_faces = self.faces["periodic_faces"]
+        # Tip surfaces does not exist if tip clearance is not set,
+        # it will be replaced by shroud surfaces.
+        get_shroud_surfs = True if not self.tip_clrance else False
 
-        sources = [
-            # --- Inlet/Outlet ---
-            inlet_dmain["inlet_face"].faces(),
-            outlet_dmain["outlet_face"].faces(),
-            # --- Periodic faces ---
-            periodic_faces["inlet_dmain_periodic_face_1"].faces(),
-            periodic_faces["inlet_dmain_periodic_face_2"].faces(),
-            periodic_faces["blade_dmain_periodic_face_1"].faces(),
-            periodic_faces["blade_dmain_periodic_face_2"].faces(),
-            periodic_faces["outlet_dmain_periodic_face_1"].faces(),
-            periodic_faces["outlet_dmain_periodic_face_2"].faces(),
-        ]
-        if self.tip_clrance:
-            sources.extend(
-                [
-                    # --- End walls ---
-                    end_walls["inlet_tip_surf"]["surf"].faces(),
-                    end_walls["tip_surf"]["surf"].faces(),
-                    end_walls["outlet_tip_surf"]["surf"].faces(),
-                    end_walls["hub_wall"]["surf"].faces(),
-                    end_walls["inlet_hub_wall"]["surf"].faces(),
-                    end_walls["outlet_hub_wall"]["surf"].faces(),
-                ]
-            )
-        else:
-            sources.extend(
-                [
-                    # --- End walls ---
-                    end_walls["inlet_shroud_wall"]["surf"].faces(),
-                    end_walls["shroud_wall"]["surf"].faces(),
-                    end_walls["outlet_shroud_wall"]["surf"].faces(),
-                    end_walls["hub_wall"]["surf"].faces(),
-                    end_walls["inlet_hub_wall"]["surf"].faces(),
-                    end_walls["outlet_hub_wall"]["surf"].faces(),
-                ]
-            )
+        sources = self._get_created_faces(
+            get_blade_surfs=False,
+            get_inlet_outlet_dmain=True,
+            get_tip_surfs=True,
+            get_shroud_surfs=get_shroud_surfs,
+            get_periodic=True,
+        )
 
         faces = [face for s in sources for face in s.faces()]
         shell = Shell(faces)
@@ -1011,6 +981,112 @@ class BREPModelling:
 
         blade_pass_solid.label = "blade_pass_dmain"
         self.solids["blade_pass_dmain"] = blade_pass_solid
+
+    def group_all_faces(
+        self,
+        get_blade_surfs: bool,
+        get_inlet_outlet_dmain: bool,
+        get_tip_surfs: bool,
+        get_shroud_surfs: bool,
+        get_periodic: bool,
+    ) -> Compound:
+        """Combine created faces."""
+        sources = self._get_created_faces(
+            get_blade_surfs=get_blade_surfs,
+            get_inlet_outlet_dmain=get_inlet_outlet_dmain,
+            get_tip_surfs=get_tip_surfs,
+            get_shroud_surfs=get_shroud_surfs,
+            get_periodic=get_periodic,
+        )
+
+        faces = [face for s in sources for face in s.faces()]
+        return Compound(children=faces, label="periodic_passage")
+
+    def _get_created_faces(
+        self,
+        get_blade_surfs: bool,
+        get_inlet_outlet_dmain: bool,
+        get_tip_surfs: bool,
+        get_shroud_surfs: bool,
+        get_periodic: bool,
+    ):
+        sources = []
+
+        if get_blade_surfs:
+            blade_surfs = self.faces["blade_surfs"]
+            sources.extend(
+                [
+                    blade_surfs["SS"].faces(),
+                    blade_surfs["PS"].faces(),
+                ]
+            )
+
+        if get_inlet_outlet_dmain:
+            inlet_dmain = self.faces["inlet_dmain"]
+            outlet_dmain = self.faces["outlet_dmain"]
+            sources.extend(
+                [
+                    inlet_dmain["inlet_face"].faces(),
+                    outlet_dmain["outlet_face"].faces(),
+                ]
+            )
+
+        if get_periodic:
+            periodic_faces = self.faces["periodic_faces"]
+            sources.extend(
+                [
+                    periodic_faces["inlet_dmain_periodic_face_1"].faces(),
+                    periodic_faces["inlet_dmain_periodic_face_2"].faces(),
+                    periodic_faces["blade_dmain_periodic_face_1"].faces(),
+                    periodic_faces["blade_dmain_periodic_face_2"].faces(),
+                    periodic_faces["outlet_dmain_periodic_face_1"].faces(),
+                    periodic_faces["outlet_dmain_periodic_face_2"].faces(),
+                ]
+            )
+
+        end_walls = self.faces["end_walls"]
+        if self.tip_clrance:
+            sources.extend(
+                [
+                    end_walls["hub_wall"]["surf"].faces(),
+                    end_walls["inlet_hub_wall"]["surf"].faces(),
+                    end_walls["outlet_hub_wall"]["surf"].faces(),
+                ]
+            )
+            if get_tip_surfs:
+                sources.extend(
+                    [
+                        end_walls["inlet_tip_surf"]["surf"].faces(),
+                        end_walls["tip_surf"]["surf"].faces(),
+                        end_walls["outlet_tip_surf"]["surf"].faces(),
+                    ]
+                )
+            if get_shroud_surfs:
+                sources.extend(
+                    [
+                        end_walls["inlet_shroud_wall"]["surf"].faces(),
+                        end_walls["shroud_wall"]["surf"].faces(),
+                        end_walls["outlet_shroud_wall"]["surf"].faces(),
+                    ]
+                )
+        else:
+            sources.extend(
+                [
+                    end_walls["hub_wall"]["surf"].faces(),
+                    end_walls["inlet_hub_wall"]["surf"].faces(),
+                    end_walls["outlet_hub_wall"]["surf"].faces(),
+                ]
+            )
+            if get_shroud_surfs:
+                sources.extend(
+                    [
+                        end_walls["inlet_shroud_wall"]["surf"].faces(),
+                        end_walls["shroud_wall"]["surf"].faces(),
+                        end_walls["outlet_shroud_wall"]["surf"].faces(),
+                    ]
+                )
+
+        return sources
 
     def group_all_solids(self) -> Compound:
         """Combine created solids for the periodic passage."""
@@ -1021,8 +1097,9 @@ class BREPModelling:
             groups.append(vals)
         return Compound(children=groups, label="periodic_passage")
 
-    def full_impeller_surfaces(self, n_blades: int, periodic_passage: list[Compound]):
+    def full_impeller_surfaces(self, n_blades: int, periodic_passage: Compound):
         pitch = np.radians(360 / n_blades)
+
         copies = []
         for n in range(n_blades):
             for s in periodic_passage:
@@ -1030,8 +1107,18 @@ class BREPModelling:
                 copies.append(self._rotate_surface_copy(surf=s, rad=n * pitch))
         return Compound(children=copies, label="full_impeller")
 
-    def show_component(self, groups):
-        show(groups)
+    def preview_component(self, groups: Compound, toler: float = 0.001):
+        import pyvista as pv
+
+        vertices, triangles = groups.tessellate(tolerance=toler)
+
+        pts = np.array([(v.X, v.Y, v.Z) for v in vertices], dtype=float)
+        faces = np.hstack([[3, i, j, k] for i, j, k in triangles]).astype(np.int64)
+        mesh = pv.PolyData(pts, faces)
+
+        plotter = pv.Plotter()
+        plotter.add_mesh(mesh)
+        plotter.show()
 
     def export_for_mesh(
         self,

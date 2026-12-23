@@ -250,6 +250,7 @@ class Curves:
         knots = np.r_[np.zeros(deg + 1), np.ones(deg + 1)]
         curve = BSpline(knots, pts_arr, deg)
         t = np.linspace(0, 1, n_pts)
+
         curve_coords = curve(t)
         x, y = curve_coords[:, 0], curve_coords[:, 1]
         return x, y

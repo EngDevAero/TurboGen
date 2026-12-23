@@ -54,19 +54,23 @@ class RunSequences:
             if span_frac_list:
                 for span_frac in span_frac_list:
                     RunSequences.plot_design_profiles(
-                        imp_design, span_frac=span_frac, hooks=hooks
+                        imp_design, blade_span_frac, span_frac=span_frac, hooks=hooks
                     )
             else:
-                RunSequences.plot_design_profiles(imp_design, hooks=hooks)
+                RunSequences.plot_design_profiles(
+                    imp_design, blade_span_frac, hooks=hooks
+                )
 
         return imp_design
 
     @staticmethod
     def plot_design_profiles(
         imp_design: ImpellerDesign,
+        blade_span_frac: BladeSpanFrac,
         span_frac: float = 0.5,
         meridional_prof: bool = True,
         ang_distrib: bool = True,
+        t_b_distrib: bool = True,
         blade_prof: bool = True,
         hooks: Hooks | None = None,
     ):
@@ -82,9 +86,18 @@ class RunSequences:
                 stat_change(f"{" "*4}Meridional profile Done.")
 
         if ang_distrib:
-            imp_design.plot_angle_distribution(span_frac)
+            imp_design.plot_angle_distribution(
+                span_frac, blade_span_frac[str(span_frac)]
+            )
             if stat_change:
                 stat_change(f"{" "*4}Blade's angle distributions Done.")
+
+        if t_b_distrib:
+            imp_design.plot_blade_thickness_curve(
+                span_frac, blade_span_frac[str(span_frac)]
+            )
+            if stat_change:
+                stat_change(f"{" "*4}Blade's thickness distributions Done.")
 
         if blade_prof:
             imp_design.plot_blade_profile(span_frac)
@@ -182,13 +195,16 @@ class RunSequences:
     def plot_check_span_wise(
         imp_design: ImpellerDesign,
         imp_gen: ImpellerGeneration,
-        stream_frac_list: list[float] | None = [0.1, 0.5, 0.9],
+        stream_frac_list: list[float] | None,
         hooks: Hooks | None = None,
     ):
         """
         Plot spline spanwise to check if they crosses onto all the design points
         requires the result of get_calc_2D_parameters() and get_calc_3D_parameters().
         """
+        stream_frac_list = (
+            [0.1, 0.5, 0.9] if stream_frac_list is None else stream_frac_list
+        )
         stat_change = hooks.on_stat_change if hooks and hooks.on_stat_change else None
 
         if hooks and hooks.on_loading:
@@ -251,6 +267,7 @@ class RunSequences:
     def get_brep_single_passage_faces(
         imp_design: ImpellerDesign,
         imp_gen: ImpellerGeneration,
+        preview: bool = False,
         hooks: Hooks | None = None,
     ) -> BREPModelling:
         """
@@ -303,11 +320,52 @@ class RunSequences:
 
         stat_change("") if stat_change else None
 
+        if preview:
+            if hooks and hooks.on_loading:
+                hooks.on_loading("Grouping all single passage faces")
+            faces = brep_modelling.group_all_faces(
+                get_blade_surfs=True,
+                get_inlet_outlet_dmain=False,
+                get_tip_surfs=True,
+                get_shroud_surfs=True,
+                get_periodic=False,
+            )
+            if stat_change:
+                stat_change(f"{" "*4}Done.\n")
+
+            brep_modelling.preview_component(faces)
+
+        return brep_modelling
+
+    @staticmethod
+    def get_brep_full_impeller_faces(
+        brep_modelling: BREPModelling,
+        design_constrains: DesignConstrains,
+        tip: bool = False,
+        shroud: bool = False,
+        preview: bool = False,
+        hooks: Hooks | None = None,
+    ) -> BREPModelling:
+        stat_change = hooks.on_stat_change if hooks and hooks.on_stat_change else None
+        n_blades = design_constrains["blade"]["n_blades"]
+
+        periodic_passage = brep_modelling.group_all_faces(
+            get_blade_surfs=True,
+            get_inlet_outlet_dmain=False,
+            get_tip_surfs=tip,
+            get_shroud_surfs=shroud,
+            get_periodic=False,
+        )
+        full_imp = brep_modelling.full_impeller_surfaces(n_blades, periodic_passage)
+
+        if preview:
+            brep_modelling.preview_component(full_imp)
+
         return brep_modelling
 
     @staticmethod
     def get_brep_single_passage_solids(
-        brep_modelling: BREPModelling, hooks: Hooks | None = None
+        brep_modelling: BREPModelling, preview: bool = False, hooks: Hooks | None = None
     ) -> BREPModelling:
         """
         Calculate combine the faces of the single passage to solids.
@@ -344,30 +402,7 @@ class RunSequences:
         if stat_change:
             stat_change(f"{" "*4}Done.\n")
 
-        brep_modelling.show_component(solids)
-
-        return brep_modelling
-
-    @staticmethod
-    def get_single_passage_solids_from_design(
-        dir: Path | Any, hooks: Hooks | None = None
-    ) -> BREPModelling:
-        """
-        All sequences from design to the generation of BREP geometry of the
-        single passage.
-        """
-        design_constrains, blade_span_frac = read_setup_dir(dir)
-        Interface.show_info(design_constrains, blade_span_frac, hooks=hooks)
-
-        imp_design = RunSequences.get_calc_2D_parameters(
-            design_constrains, blade_span_frac, hooks=hooks
-        )
-        imp_gen = RunSequences.get_calc_3D_parameters(imp_design, hooks=hooks)
-        brep_modelling = RunSequences.get_brep_single_passage_faces(
-            imp_design, imp_gen, hooks=hooks
-        )
-        brep_modelling = RunSequences.get_brep_single_passage_solids(
-            brep_modelling, hooks=hooks
-        )
+        if preview:
+            brep_modelling.preview_component(solids)
 
         return brep_modelling

@@ -1,4 +1,4 @@
 from .interface import Interface
-from .argparse import build_parser
+from .argparse import ArgParse
 
-__all__ = ["Interface", "build_parser"]
+__all__ = ["Interface", "ArgParse"]

@@ -104,9 +104,9 @@ Defines span-wise (`0.0` to `1.0`) curve definitions and blade profile point
 inices across the blade span.
 
 > #### Requirements
-> **Required keys:** `0.0` and `0.1` must always be present.
-> **Third span fraction:** Include one additional span fraction key between `0.0` and `1.0`, eg. `0.5`.
-> **Optional:** Add extra span fraction keys as needed, must be within `0.0` and `1.0`.
+> - **Required keys:** `0.0` and `0.1` must always be present.
+> - **Third span fraction:** Include one additional span fraction key between `0.0` and `1.0`, eg. `0.5`.
+> - **Optional:** Add extra span fraction keys as needed, must be within `0.0` and `1.0`.
 
 #### Structure Per Span Fraction
 
@@ -285,7 +285,7 @@ Blade profile configuration.
 ### Run
 | Flag | Argument | Type | Description |
 | --- | --- | --- | --- |
-| `--run`, `-r` | `---` | `---` | Run calculations, must be in the `parameters/` directory. |
+| `--run`, `-r` | `---` | `---` | Run calculations, must be in the `/parameters` directory. |
 | `--config`, `-c` | `PATH/TO/DIRECTORY` | `Path/str` | Run calculations in the specified directory. |
 
 ### Values
@@ -302,5 +302,7 @@ Blade profile configuration.
 | `--create-single-pass` | `---` | `---` | Create the single passage solid. |
 
 ### Export
+| Flag | Argument | Type | Description |
+| --- | --- | --- | --- |
 | `--export-for-mesh` | `---` | `---` | Export single passage as `STEP` file that is ready for meshing. |
 | `--out`, `-o` | `FILENAME` | `str` | Specify filename. |
