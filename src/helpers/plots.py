@@ -22,13 +22,38 @@ from src.constants.plot_types import (
     AxesFigure3D,
     FigComponents3D,
 )
+from src.constants.themes import Light_THEME, DARK_THEME
+
+
+def set_theme(dark_mode: bool):
+    theme = DARK_THEME if dark_mode else Light_THEME
+
+    plt.rcParams.update(
+        {
+            "figure.facecolor": theme["bg_primary"],
+            "axes.facecolor": theme["bg_primary"],
+            "axes.edgecolor": theme["axis"],
+            "axes.labelcolor": theme["axis"],
+            "xtick.color": theme["axis"],
+            "ytick.color": theme["axis"],
+            "text.color": theme["axis"],
+            "grid.color": theme["gridline"],
+            "legend.facecolor": theme["bg_surface"],
+            "legend.edgecolor": theme["fg_secondary"],
+            "savefig.facecolor": theme["fg_secondary"],
+        }
+    )
+    return theme
 
 
 class MeridionalPlots:
     """Meridional plots function and controls."""
 
     @staticmethod
-    def create_meridional_figure() -> FigComponents2D:
+    def create_meridional_figure(**line_kwargs) -> FigComponents2D:
+        settings = {}
+        settings.update(line_kwargs)
+
         fig, ax = plt.subplots()
         ax.axis("equal")
         ax.set_xlabel("x-axial (m)")
@@ -45,77 +70,71 @@ class MeridionalPlots:
         """Plot the meridional contour (x, r) at a specified span fraction."""
         settings = {}
         settings.update(line_kwargs)
+
         ax.plot(x_arr, r_arr, **settings)
 
     @staticmethod
     def plot_meridional_component_axis(
         x_arr: Array1D,
         ax: AxesFigure2D,
+        **line_kwargs,
     ) -> None:
+        # Custom settings
+        settings = {}
+        settings.update(line_kwargs)
+
         axis_r = np.linspace(0, 0, len(x_arr))
-        ax.plot(x_arr, axis_r, linestyle="dashdot", linewidth=1, color="black")
+        ax.plot(x_arr, axis_r, **settings)
 
     @staticmethod
     def plot_inlet_normal(
         pt_h1: Point,
         pt_s1: Point,
         ax: AxesFigure2D,
+        **line_kwargs,
     ) -> None:
+        # Custom settings
+        settings = {}
+        settings.update(line_kwargs)
+
         x = [pt_h1[0], pt_s1[0]]
         r = [pt_h1[1], pt_s1[1]]
-        ax.plot(x, r, linestyle="solid", linewidth=1, color="black")
+        ax.plot(x, r, **settings)
 
     @staticmethod
     def plot_outlet_normal(
         pt_h2: Point,
         pt_s2: Point,
         ax: AxesFigure2D,
+        **line_kwargs,
     ) -> None:
+        # Custom settings
+        settings = {}
+        settings.update(line_kwargs)
+
         x = [pt_h2[0], pt_s2[0]]
         r = [pt_h2[1], pt_s2[1]]
-        ax.plot(x, r, linestyle="solid", linewidth=1, color="black")
+        ax.plot(x, r, **settings)
 
 
 class BladePlots2D:
     """Blade related plots (Angle distributions and profiles)."""
 
     @staticmethod
-    def create_angle_distribution_figure() -> FigComponents2D:
-        fig, ax = plt.subplots()
-        ax.set_xlabel("M-Prime (LE to TE)")
-        ax.set_ylabel(r"Theta $\theta$ (deg)")
-        return fig, ax
-
-    @staticmethod
-    def create_thickness_distribution_figure() -> FigComponents2D:
-        fig, ax = plt.subplots()
-        ax.set_xlabel("M-Prime (LE to TE)")
-        ax.set_ylabel(r"Blade thickness $t_b$ (m)")
-        return fig, ax
-
-    @staticmethod
-    def create_blade_profile_figure() -> FigComponents2D:
-        fig, ax = plt.subplots()
-        ax.set_xlabel("M-Prime (LE to TE)")
-        ax.set_ylabel(r"Theta $\theta$ (deg)")
-        return fig, ax
-
-    @staticmethod
-    def create_span_profile_figure() -> FigComponents2D:
-        fig, ax = plt.subplots()
-        ax.set_xlabel("Span fraction")
-        ax.set_ylabel(r"Theta $\theta$ (deg)")
-        return fig, ax
-
-    @staticmethod
     def plot_control_points(
-        m_prime_arr: Array1D, ctrl_pts: list[list], ax: AxesFigure2D
+        m_prime_arr: Array1D,
+        ctrl_pts: list[list],
+        ax: AxesFigure2D,
+        **line_kwargs,
     ):
+        settings = {}
+        settings.update(line_kwargs)
+
         m_prime = [pt[0] * m_prime_arr[-1] for pt in ctrl_pts]
         deg = [np.degrees(pt[1]) for pt in ctrl_pts]
         label = "B-spline control points"
 
-        ax.plot(m_prime, deg, "x", color="k", linestyle="dotted", label=label)
+        ax.plot(m_prime, deg, label=label, **settings)
 
     @staticmethod
     def plot_beta_distribution_at_span_fraction(
@@ -125,13 +144,17 @@ class BladePlots2D:
         ax: AxesFigure2D,
         disp_beta_unit: Literal["deg", "rad"] = "deg",
         disp_chord_unit: Literal["m_prime"] = "m_prime",
+        **line_kwargs,
     ) -> None:
+        settings = {}
+        settings.update(line_kwargs)
+
         # Unit convertion
         if disp_beta_unit == "deg":
             beta_arr = UnitConverter.rad_to_deg(rad=beta_arr)
 
         label = rf"$\beta$ at span fraction = {span_frac}"
-        ax.plot(m_prime_arr, beta_arr, "b", label=label)
+        ax.plot(m_prime_arr, beta_arr, label=label, **settings)
 
     @staticmethod
     def plot_blade_camber_at_span_fraction(
@@ -141,13 +164,17 @@ class BladePlots2D:
         ax: AxesFigure2D,
         disp_theta_unit: Literal["deg", "rad"] = "deg",
         disp_chord_unit: Literal["m_prime"] = "m_prime",
+        **line_kwargs,
     ) -> None:
+        settings = {}
+        settings.update(line_kwargs)
+
         # Unit convertion
         if disp_theta_unit == "deg":
             camber = UnitConverter.rad_to_deg(rad=camber)
 
         label = f"Camber at span fraction = {span_frac}"
-        ax.plot(m_prime_arr, camber, "cyan", label=label)
+        ax.plot(m_prime_arr, camber, label=label, **settings)
 
     @staticmethod
     def plot_blade_thickness_at_span_fraction(
@@ -156,44 +183,13 @@ class BladePlots2D:
         span_frac: str,
         ax: AxesFigure2D,
         disp_chord_unit: Literal["m_prime"] = "m_prime",
+        **line_kwargs,
     ) -> None:
+        settings = {}
+        settings.update(line_kwargs)
+
         label = rf"$t_b$ at span fraction = {span_frac}"
-        ax.plot(m_prime_arr, t_b_arr, "b", label=label)
-
-    @staticmethod
-    def plot_blade_profile_at_span_fraction(
-        m_prime_arr: Array1D,
-        camber: Array1D,
-        base_SS: Array1D,
-        base_PS: Array1D,
-        SS: Array1D,
-        PS: Array1D,
-        span_frac: str,
-        ax: AxesFigure2D,
-        disp_ang_unit: Literal["deg", "rad"] = "deg",
-        disp_chord_unit: Literal["m_prime"] = "m_prime",
-    ) -> None:
-        """Plot the blade profile at a specified span fraction."""
-        if disp_ang_unit == "deg":
-            camber = UnitConverter.rad_to_deg(rad=camber)
-            base_SS = UnitConverter.rad_to_deg(rad=base_SS)
-            base_PS = UnitConverter.rad_to_deg(rad=base_PS)
-            SS = UnitConverter.rad_to_deg(rad=SS)
-            PS = UnitConverter.rad_to_deg(rad=PS)
-
-        # Labels
-        label_camber = f"Blade camber at span fraction = {span_frac}"
-        label_base_SS = f"Suction surface base profile at span fraction = {span_frac}"
-        label_base_PS = f"Pressure surface base profile at span fraction = {span_frac}"
-        label_SS = f"Suction surface at span fraction = {span_frac}"
-        label_PS = f"Pressure surface at span fraction = {span_frac}"
-
-        # Plots
-        ax.plot(m_prime_arr, camber, "k:", label=label_camber)
-        ax.plot(m_prime_arr, base_SS, "r:", label=label_base_SS)
-        ax.plot(m_prime_arr, base_PS, "b:", label=label_base_PS)
-        ax.plot(m_prime_arr, SS, "r", label=label_SS)
-        ax.plot(m_prime_arr, PS, "b", label=label_PS)
+        ax.plot(m_prime_arr, t_b_arr, label=label, **settings)
 
     @staticmethod
     def plot_blade_span_spline(
@@ -207,8 +203,12 @@ class BladePlots2D:
         stream_frac_list: list[float],
         ax: AxesFigure2D,
         disp_ang_unit: Literal["deg", "rad"] = "deg",
+        **line_kwargs,
     ) -> None:
         """Plot the spanwise spline at a specified stream fraction."""
+        settings = {}
+        settings.update(line_kwargs)
+
         if disp_ang_unit == "deg":
             SS_dens = UnitConverter.rad_to_deg(rad=SS_dens)
             PS_dens = UnitConverter.rad_to_deg(rad=PS_dens)

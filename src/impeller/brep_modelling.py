@@ -1,6 +1,5 @@
 """Contains functions for parametric boundary representation modelling."""
 
-from numpy.linalg import LinAlgError
 from build123d import (
     Axis,
     Line,
@@ -1106,19 +1105,6 @@ class BREPModelling:
                 c = copy.copy(s).rotate(Axis.Z, n * pitch)
                 copies.append(self._rotate_surface_copy(surf=s, rad=n * pitch))
         return Compound(children=copies, label="full_impeller")
-
-    def preview_component(self, groups: Compound, toler: float = 0.001):
-        import pyvista as pv
-
-        vertices, triangles = groups.tessellate(tolerance=toler)
-
-        pts = np.array([(v.X, v.Y, v.Z) for v in vertices], dtype=float)
-        faces = np.hstack([[3, i, j, k] for i, j, k in triangles]).astype(np.int64)
-        mesh = pv.PolyData(pts, faces)
-
-        plotter = pv.Plotter()
-        plotter.add_mesh(mesh)
-        plotter.show()
 
     def export_for_mesh(
         self,

@@ -16,14 +16,20 @@ can be displayed as a single passage or as the full component.
 - Beta distribution and camber in the streamwise direction.
 - 2D blade profile at a chosen span fraction.
 - Spanwise spline check at chosen stream fractions.
-- 3D impeller, as a single passage or the full component, with each surface (SS, PS tip, hub, shroud, periodic) toggle on or off.
 
 ![Meridional profile](docs/assets/meridional_plot.png)
+![Blade's angle distributions](docs/assets/angles_distributions.png)
+![Blade thickness distribution](docs/assets/blade_thickness_distribution.png)
 ![Blade profile](docs/assets/blade_profile.png)
-![Full impeller](docs/assets/full_impeller.png)
-![Periodic passage](docs/assets/periodic_passage.png)
+![Spanwise splines](docs/assets/spanwise_splines.png)
 
-### Boundary Representation (BREP)
+### 3D components
+- Single passage, Full impeller
+
+![Periodic passage](docs/assets/periodic_passage.png)
+![Full impeller](docs/assets/full_impeller.png)
+
+### Export
 - Export the 3D geometry as `.step`, compatable with CAD tools.
 
 ## Configuration
@@ -71,6 +77,7 @@ Configures global blade settings.
 | `tip_clrance` | `float` | (Optional) Tip clearance gap in metres. |
 | `theta_direct` | `1` or `-1` | Blade theta direction. |
 | `theta_start` | `float` | Starting angular position, in degrees. |
+| `span_dens` | `int` | Spanwise density of the blade. |
 
 #### Example
 ```json
@@ -94,7 +101,8 @@ Configures global blade settings.
         "n_blades": 11,
         "tip_clrance": 0.0003,
         "theta_direct": -1,
-        "theta_start": 0
+        "theta_start": 0,
+        "span_dens": 10
     }
 }
 ```
@@ -285,8 +293,11 @@ Blade profile configuration.
 ### Run
 | Flag | Argument | Type | Description |
 | --- | --- | --- | --- |
-| `--run`, `-r` | `---` | `---` | Run calculations, must be in the `/parameters` directory. |
-| `--config`, `-c` | `PATH/TO/DIRECTORY` | `Path/str` | Run calculations in the specified directory. |
+| `-r`, `--run` | `---` | `---` | Run calculations, must be in the `/parameters` directory. |
+| `-c`, `--config` | `PATH/TO/DIRECTORY` | `Path/str` | Run calculations in the specified directory. |
+| `--single-pass` | `---` | `---` | Create the single passage solid. |
+| `--full-impeller` | `---` | `---` | Create the full impeller. |
+| `--solids` | `---` | `---` | Create components solids. |
 
 ### Values
 | Flag | Argument | Type | Description |
@@ -294,15 +305,21 @@ Blade profile configuration.
 | `--span-frac` | `SPAN_FRACTION...` | `float` | Specify span fraction(s). |
 | `--stream-frac` | `STREAM_FRACTION...` | `float` | Specify streamwise fraction(s). |
 
-### Plots
+### Show
 | Flag | Argument | Type | Description |
 | --- | --- | --- | --- |
 | `--plot-design-profs` | `---` | `---` | Plot design profiles. |
-|  `--plot-check-span` | `---` | `---` | Plot spline spanwise to check if it crosses through design points. |
-| `--create-single-pass` | `---` | `---` | Create the single passage solid. |
+| `--plot-check-span` | `---` | `---` | Plot spline spanwise to check if it crosses through design points. |
+| `-p`, `--preview` | `---` | `---` | Preview created geometries. |
+| `--edges` | `---` | `---` | Show edges in preview. |
 
 ### Export
 | Flag | Argument | Type | Description |
 | --- | --- | --- | --- |
 | `--export-for-mesh` | `---` | `---` | Export single passage as `STEP` file that is ready for meshing. |
-| `--out`, `-o` | `FILENAME` | `str` | Specify filename. |
+| `-o`, `--out` | `FILENAME` | `str` | Specify filename. |
+
+### Help
+| Flag | Argument | Type | Description |
+| --- | --- | --- | --- |
+| `-h`, `--help` | `---` | `---` | Show help message |

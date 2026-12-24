@@ -49,6 +49,7 @@ class _BladeConstrains(TypedDict):
     theta_direct: RotationDirect
     tip_clrance: float | None
     theta_start: float
+    span_dens: int
 
 
 @dataclass

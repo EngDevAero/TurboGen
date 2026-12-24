@@ -7,7 +7,6 @@ contours.
 from typing import Literal, get_args
 import numpy as np
 import numpy.typing as npt
-import matplotlib.pyplot as plt
 
 from src.helpers import (
     Curves,
@@ -19,12 +18,15 @@ from src.helpers import (
     Hooks,
 )
 
-from src.constants.data_types import Array1D, Point, Coords2D
+from src.constants.data_types import Array1D, Array1DList, Array2D, Point, Coords2D
 from src.constants.impeller_dict_types import (
     CurveSettings,
     ImpBladeVals,
     ImpDmainVals,
     ImpDmainStlines,
+    ImpBladeValsAtSpan,
+    ImpDesignVals,
+    ImpGenVals,
     DesignConstrains,
     BladeConfigAtSpanFrac,
     BladeSpanFrac,
@@ -67,6 +69,7 @@ class ImpellerDesign:
         self.theta_direct = blade["theta_direct"]
         self.tip_clrance = blade.get("tip_clrance", None)
         self.theta_start = blade["theta_start"]
+        self.span_dens = blade["span_dens"]
         self.d_periodic = np.pi / self.n_blades
 
         self.blade_span_frac = blade_span_frac
@@ -88,6 +91,12 @@ class ImpellerDesign:
         # Streamlines
         self.inlet_dmain_stlines: ImpDmainStlines = {}
         self.outlet_dmain_stlines: ImpDmainStlines = {}
+
+        # Design values
+        self.imp_design_vals: ImpDesignVals = {}
+
+        # Component values
+        self.imp_gen_val: ImpGenVals = {}
 
     def blade_values_spanwise(self, hooks: Hooks | None = None) -> None:
         """Compute all the values for the meridional profile at stated span fractions."""
@@ -650,182 +659,118 @@ class ImpellerDesign:
             "periodic_high": periodic_high,
         }
 
-    def plot_meridional_profiles(self) -> None:
-        fig, ax = MeridionalPlots.create_meridional_figure()
+    def load_blade_design_values(self) -> None:
+        """
+        Apply blade edges trims and load all the necessary data from the
+        impeller design dictionary to this instance attribute dictionary
+        self.imp_design_vals.
+
+        ONLY CALL ONCE at the start.
+        """
 
         for key, value in self.blade_vals.items():
-            if key == "1.0":
-                MeridionalPlots.plot_meridional_contour(
-                    x_arr=value["x_arr"],
-                    r_arr=value["r_arr"],
-                    ax=ax,
-                    linestyle="solid",
-                    linewidth=1,
-                    color="black",
-                )
-            elif key == "0.0":
-                continue
-            else:
-                MeridionalPlots.plot_meridional_contour(
-                    x_arr=value["x_arr"],
-                    r_arr=value["r_arr"],
-                    ax=ax,
-                    linestyle="solid",
-                    linewidth=1,
-                    color="grey",
-                )
+            SS, PS = self._apply_LE_TE_trims(value)
 
-        # Hub wall
-        MeridionalPlots.plot_meridional_contour(
-            x_arr=self.inlet_dmain_vals["hub_wall"]["x_arr"],
-            r_arr=self.inlet_dmain_vals["hub_wall"]["r_arr"],
-            ax=ax,
-            linestyle="solid",
-            linewidth=1.5,
-            color="black",
-        )
-        MeridionalPlots.plot_meridional_contour(
-            x_arr=self.blade_pass_dmain_vals["hub_wall"]["x_arr"],
-            r_arr=self.blade_pass_dmain_vals["hub_wall"]["r_arr"],
-            ax=ax,
-            linestyle="solid",
-            linewidth=1.5,
-            color="black",
-        )
-        MeridionalPlots.plot_meridional_contour(
-            x_arr=self.outlet_dmain_vals["hub_wall"]["x_arr"],
-            r_arr=self.outlet_dmain_vals["hub_wall"]["r_arr"],
-            ax=ax,
-            linestyle="solid",
-            linewidth=1.5,
-            color="black",
-        )
+            self.imp_design_vals[key] = {
+                "x_arr": value["x_arr"],
+                "r_arr": value["r_arr"],
+                "m_prime_arr": value["m_prime_arr"],
+                "beta_arr": value["beta_arr"],
+                "camber": value["camber"],
+                "periodic_low": value["periodic_low"],
+                "periodic_high": value["periodic_high"],
+                "t_b_dtrib": value["t_b_dtrib"],
+                "SS": SS,
+                "PS": PS,
+            }
 
-        # Shroud wall
-        MeridionalPlots.plot_meridional_contour(
-            x_arr=self.inlet_dmain_vals["shroud_wall"]["x_arr"],
-            r_arr=self.inlet_dmain_vals["shroud_wall"]["r_arr"],
-            ax=ax,
-            linestyle="solid",
-            linewidth=1.5,
-            color="black",
-        )
-        MeridionalPlots.plot_meridional_contour(
-            x_arr=self.blade_pass_dmain_vals["shroud_wall"]["x_arr"],
-            r_arr=self.blade_pass_dmain_vals["shroud_wall"]["r_arr"],
-            ax=ax,
-            linestyle="solid",
-            linewidth=1.5,
-            color="black",
-        )
-        MeridionalPlots.plot_meridional_contour(
-            x_arr=self.outlet_dmain_vals["shroud_wall"]["x_arr"],
-            r_arr=self.outlet_dmain_vals["shroud_wall"]["r_arr"],
-            ax=ax,
-            linestyle="solid",
-            linewidth=1.5,
-            color="black",
-        )
+    def _apply_LE_TE_trims(self, value: ImpBladeValsAtSpan) -> tuple[Array1D, Array1D]:
+        """
+        Create blade surface profile for SS and PS and store them into self.imp_design_vals.
 
-        # Meridional boundaries
-        MeridionalPlots.plot_meridional_component_axis(
-            x_arr=self.blade_vals["0.0"]["x_arr"], ax=ax
-        )
-        MeridionalPlots.plot_inlet_normal(self.pt_h1, self.pt_s1, ax=ax)
-        MeridionalPlots.plot_outlet_normal(self.pt_h2, self.pt_s2, ax=ax)
-
-        ax.grid()
-
-    def plot_angle_distribution(
-        self,
-        span_frac: float,
-        blade_span_frac_config: BladeConfigAtSpanFrac,
-        legend: bool = True,
-    ) -> None:
-        fig, ax = BladePlots2D.create_angle_distribution_figure()
-        span_frac_str = str(span_frac)
-        imp_design = self.blade_vals[span_frac_str]
-
-        beta = blade_span_frac_config["beta"]
-        ctrl_pts = [[pt[0], np.radians(pt[1])] for pt in beta["ctrl_pts"]]
-
-        BladePlots2D.plot_beta_distribution_at_span_fraction(
-            m_prime_arr=imp_design["m_prime_arr"],
-            beta_arr=imp_design["beta_arr"],
-            span_frac=span_frac_str,
-            ax=ax,
-        )
-        BladePlots2D.plot_blade_camber_at_span_fraction(
-            m_prime_arr=imp_design["m_prime_arr"],
-            camber=imp_design["camber"],
-            span_frac=span_frac_str,
-            ax=ax,
-        )
-        BladePlots2D.plot_control_points(
-            m_prime_arr=imp_design["m_prime_arr"],
-            ctrl_pts=ctrl_pts,
-            ax=ax,
-        )
-
-        ax.grid()
-        if legend:
-            fig.legend()
-
-    def plot_blade_thickness_curve(
-        self,
-        span_frac: float,
-        blade_span_frac_config: BladeConfigAtSpanFrac,
-        legend: bool = True,
-    ) -> None:
-        span_frac_str = str(span_frac)
-        imp_design = self.blade_vals[span_frac_str]
-        t_b = blade_span_frac_config["t_b"]
-
-        t_b = blade_span_frac_config["t_b"]
-        ctrl_pts = [[pt[0], np.radians(pt[1])] for pt in t_b["ctrl_pts"]]
-
-        fig, ax = BladePlots2D.create_thickness_distribution_figure()
-        BladePlots2D.plot_blade_thickness_at_span_fraction(
-            m_prime_arr=imp_design["m_prime_arr"],
-            t_b_arr=imp_design["t_b_dtrib"],
-            span_frac=str(span_frac),
-            ax=ax,
-        )
-        BladePlots2D.plot_control_points(
-            m_prime_arr=imp_design["m_prime_arr"],
-            ctrl_pts=ctrl_pts,
-            ax=ax,
-        )
-
-        ax.grid()
-        if legend:
-            fig.legend()
-
-    def plot_blade_profile(self, span_frac: float, legend: bool = False) -> None:
-        fig, ax = BladePlots2D.create_blade_profile_figure()
-        span_frac_str = str(span_frac)
-        imp_design = self.blade_vals[span_frac_str]
+        ONLY CALL ONCE in self._load_impeller_data().
+        """
         SS, PS = Blade.trim_LE(
-            LE_SS=imp_design["LE_SS"],
-            LE_PS=imp_design["LE_PS"],
-            SS=imp_design["base_SS"],
-            PS=imp_design["base_PS"],
+            LE_SS=value["LE_SS"],
+            LE_PS=value["LE_PS"],
+            SS=value["base_SS"],
+            PS=value["base_PS"],
         )
         SS, PS = Blade.trim_TE(
-            TE_SS=imp_design["TE_SS"], TE_PS=imp_design["TE_PS"], SS=SS, PS=PS
-        )
-
-        BladePlots2D.plot_blade_profile_at_span_fraction(
-            m_prime_arr=imp_design["m_prime_arr"],
-            camber=imp_design["camber"],
-            base_SS=imp_design["base_SS"],
-            base_PS=imp_design["base_PS"],
+            TE_SS=value["TE_SS"],
+            TE_PS=value["TE_PS"],
             SS=SS,
             PS=PS,
-            span_frac=span_frac_str,
-            ax=ax,
+        )
+        return SS, PS
+
+    def pre_process_design_values(self) -> None:
+        """
+        Retrieve all the values from created blade profile across span and
+        sort value arrays by increasing span.
+        """
+        # Append to value list for every span fraction
+        span_frac_list: list[float] = []
+        x_arr_span: Array1DList = []
+        r_arr_span: Array1DList = []
+        camber_span: Array1DList = []
+        periodic_low_span: Array1DList = []
+        periodic_high_span: Array1DList = []
+        SS_span: Array1DList = []
+        PS_span: Array1DList = []
+
+        for key, value in sorted(
+            self.imp_design_vals.items(), key=lambda kv: float(kv[0])
+        ):
+            span_frac_list.append(float(key))
+            x_arr_span.append(value["x_arr"])
+            r_arr_span.append(value["r_arr"])
+            camber_span.append(value["camber"])
+            periodic_low_span.append(value["periodic_low"])
+            periodic_high_span.append(value["periodic_high"])
+            SS_span.append(value["SS"])
+            PS_span.append(value["PS"])
+        span_frac_arr = np.array(span_frac_list, dtype=float)
+
+        self.imp_design_vals_ordered = (
+            Blade.sort_blade_surface_lists_by_increasing_span(
+                span_frac_arr=span_frac_arr,
+                x_arr_span=x_arr_span,
+                r_arr_span=r_arr_span,
+                camber_span=camber_span,
+                periodic_low_span=periodic_low_span,
+                periodic_high_span=periodic_high_span,
+                SS_span=SS_span,
+                PS_span=PS_span,
+            )
         )
 
-        ax.grid()
-        if legend:
-            fig.legend()
+    def spline_spanwise(
+        self,
+        method: Literal["cubic", "pchip"] = "cubic",
+    ) -> None:
+        """
+        Create spline across the span of the blade so the blade surface is smooth.
+
+        Method: Either CubicSpline or PchipInterpolator.
+        """
+        span_ordered = self.imp_design_vals_ordered["span_dens"]
+        span_dens = Blade.get_spanwise_density(span_ordered, self.span_dens)
+
+        def _spline(name: str) -> Array2D:
+            return Blade.get_spline_across_span(
+                span_dens=span_dens,
+                span_ordered=span_ordered,
+                values_ordered=self.imp_design_vals_ordered[name],
+                n_pts=self.span_dens,
+                method=method,
+            )
+
+        self.imp_gen_val["span_dens"] = span_dens
+        self.imp_gen_val["x_arr_ordered"] = _spline("x_arr_ordered")
+        self.imp_gen_val["r_arr_ordered"] = _spline("r_arr_ordered")
+        self.imp_gen_val["camber_ordered"] = _spline("camber_ordered")
+        self.imp_gen_val["periodic_low_ordered"] = _spline("periodic_low_ordered")
+        self.imp_gen_val["periodic_high_ordered"] = _spline("periodic_high_ordered")
+        self.imp_gen_val["SS_ordered"] = _spline("SS_ordered")
+        self.imp_gen_val["PS_ordered"] = _spline("PS_ordered")
