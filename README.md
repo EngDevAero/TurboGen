@@ -17,8 +17,8 @@ can be displayed as a single passage or as the full component.
 - 2D blade profile at a chosen span fraction.
 - Spanwise spline check at chosen stream fractions.
 
-![Meridional profile](docs/assets/meridional_plot.png)
-![Blade's angle distributions](docs/assets/angles_distributions_at_05.png)
+![Meridional profile](docs/assets/meridional_profile.png)
+![Blade's angle distributions](docs/assets/angle_distributions_at_05.png)
 ![Blade thickness distribution](docs/assets/blade_thickness_distribution_at_05.png)
 ![Blade profile](docs/assets/blade_profile_at_05.png)
 ![Spanwise splines](docs/assets/spline_spanwise.png)
