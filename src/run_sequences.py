@@ -9,7 +9,7 @@ from typing import Any
 from src.impeller import ImpellerDesign, BREPModelling, ImpPlots, PreviewComponent
 from src.read_config import read_setup_dir
 from src.cli import Interface
-from src.helpers import BladePlots3D, Hooks
+from src.helpers import Hooks
 
 from src.constants.impeller_dict_types import DesignConstrains, BladeSpanFrac
 
@@ -20,8 +20,13 @@ class RunSequences:
     def get_calc_2D_parameters(
         design_constrains: DesignConstrains,
         blade_span_frac: BladeSpanFrac,
-        plot: bool = False,
+        plot_meridional: bool = False,
+        plot_ang_distrib: bool = False,
+        plot_t_b_distrib: bool = False,
+        plot_blade_prof: bool = False,
+        plot_all: bool = False,
         span_frac_list: list[float] | None = None,
+        save: bool = False,
         hooks: Hooks | None = None,
     ) -> ImpellerDesign:
         """
@@ -50,17 +55,33 @@ class RunSequences:
 
         stat_change("") if stat_change else None
 
-        if plot:
-            imp_plots = ImpPlots(imp_design)
-            if span_frac_list:
-                for span_frac in span_frac_list:
-                    RunSequences.plot_design_profiles(
-                        imp_plots, blade_span_frac, span_frac=span_frac, hooks=hooks
-                    )
-            else:
+        imp_plots = ImpPlots(imp_design)
+        if span_frac_list:
+            for span_frac in span_frac_list:
                 RunSequences.plot_design_profiles(
-                    imp_plots, blade_span_frac, hooks=hooks
+                    imp_plots,
+                    blade_span_frac,
+                    plot_meridional=plot_meridional,
+                    plot_ang_distrib=plot_ang_distrib,
+                    plot_t_b_distrib=plot_t_b_distrib,
+                    plot_blade_prof=plot_blade_prof,
+                    plot_all=plot_all,
+                    span_frac=span_frac,
+                    save=save,
+                    hooks=hooks,
                 )
+        else:
+            RunSequences.plot_design_profiles(
+                imp_plots,
+                blade_span_frac,
+                plot_meridional=plot_meridional,
+                plot_ang_distrib=plot_ang_distrib,
+                plot_t_b_distrib=plot_t_b_distrib,
+                plot_blade_prof=plot_blade_prof,
+                plot_all=plot_all,
+                save=save,
+                hooks=hooks,
+            )
 
         return imp_design
 
@@ -68,42 +89,65 @@ class RunSequences:
     def plot_design_profiles(
         imp_plots: ImpPlots,
         blade_span_frac: BladeSpanFrac,
+        plot_meridional: bool,
+        plot_ang_distrib: bool,
+        plot_t_b_distrib: bool,
+        plot_blade_prof: bool,
+        plot_all: bool,
         span_frac: float = 0.5,
-        meridional_prof: bool = True,
-        ang_distrib: bool = True,
-        t_b_distrib: bool = True,
-        blade_prof: bool = True,
+        save: bool = False,
         hooks: Hooks | None = None,
     ):
         """Plot 2D design values, requires the result of get_calc_2D_parameters()."""
         stat_change = hooks.on_stat_change if hooks and hooks.on_stat_change else None
+        if plot_all:
+            plot_meridional = True
+            plot_ang_distrib = True
+            plot_t_b_distrib = True
+            plot_blade_prof = True
 
         if hooks and hooks.on_loading:
             hooks.on_loading(f"Plotting 2D figures at span fraction = {span_frac}")
 
-        if meridional_prof:
-            imp_plots.plot_meridional_profiles()
+        if plot_meridional:
+            filename = imp_plots.plot_meridional_profiles(save=save)
             if stat_change:
-                stat_change(f"{" "*4}Meridional profile Done.")
+                stat_change(f"{' '*4}Meridional profile Done.")
+                if filename:
+                    stat_change(
+                        f"{' '*4}Meridional profile figure has been saved as '{filename}'."
+                    )
 
-        if ang_distrib:
-            imp_plots.plot_angle_distribution(
-                span_frac, blade_span_frac[str(span_frac)]
+        if plot_ang_distrib:
+            filename = imp_plots.plot_angle_distribution(
+                span_frac, blade_span_frac[str(span_frac)], save=save
             )
             if stat_change:
-                stat_change(f"{" "*4}Blade's angle distributions Done.")
+                stat_change(f"{' '*4}Blade's angle distributions Done.")
+                if filename:
+                    stat_change(
+                        f"{' '*4}Blade's angle distributions figure has been saved as '{filename}'."
+                    )
 
-        if t_b_distrib:
-            imp_plots.plot_blade_thickness_curve(
-                span_frac, blade_span_frac[str(span_frac)]
+        if plot_t_b_distrib:
+            filename = imp_plots.plot_blade_thickness_curve(
+                span_frac, blade_span_frac[str(span_frac)], save=save
             )
             if stat_change:
-                stat_change(f"{" "*4}Blade's thickness distributions Done.")
+                stat_change(f"{' '*4}Blade's thickness distributions Done.")
+                if filename:
+                    stat_change(
+                        f"{' '*4}Blade's thickness distributions figure has been saved as '{filename}'."
+                    )
 
-        if blade_prof:
-            imp_plots.plot_blade_profile(span_frac)
+        if plot_blade_prof:
+            filename = imp_plots.plot_blade_profile(span_frac, save=save)
             if stat_change:
-                stat_change(f"{" "*4}Blade profile Done.")
+                stat_change(f"{' '*4}Blade profile Done.")
+                if filename:
+                    stat_change(
+                        f"{' '*4}Blade profile figure has been saved as '{filename}'."
+                    )
 
         stat_change("") if stat_change else None
 
@@ -114,6 +158,7 @@ class RunSequences:
         plot_single_pass: bool = False,
         plot_full_imp: bool = False,
         stream_frac_list: list[float] | None = None,
+        save: bool = False,
         hooks: Hooks | None = None,
     ) -> ImpellerDesign:
         """
@@ -133,21 +178,21 @@ class RunSequences:
 
             imp_design.pre_process_design_values()
             if stat_change:
-                stat_change(f"{" "*4}Done.\n")
+                stat_change(f"{' '*4}Done.\n")
 
             method = "cubic"
             if hooks and hooks.on_loading:
                 hooks.on_loading(f"Creating spline spanwise: method = '{method}'")
             imp_design.spline_spanwise(method)
             if stat_change:
-                stat_change(f"{" "*4}Done.\n")
+                stat_change(f"{' '*4}Done.\n")
 
         _process_values()
 
         if plot_check_span:
             imp_plots = ImpPlots(imp_design)
             RunSequences.plot_check_span_wise(
-                imp_design, imp_plots, stream_frac_list, hooks=hooks
+                imp_design, imp_plots, stream_frac_list, save=save, hooks=hooks
             )
 
         return imp_design
@@ -157,6 +202,7 @@ class RunSequences:
         imp_design: ImpellerDesign,
         imp_plots: ImpPlots,
         stream_frac_list: list[float] | None,
+        save: bool = False,
         hooks: Hooks | None = None,
     ):
         """
@@ -173,11 +219,14 @@ class RunSequences:
                 f"Plotting spanwise splines at stream fraction = {stream_frac_list}"
             )
 
-        imp_plots.plot_spline_spanwise(
-            res=imp_design.res, stream_frac_list=stream_frac_list
+        filename = imp_plots.plot_spline_spanwise(
+            res=imp_design.res, stream_frac_list=stream_frac_list, save=save
         )
         if stat_change:
             stat_change(f"{" "*4}Spanwise splines Done.")
+            if filename:
+                stat_change(f"{' '*4}Spline spanwise figure has been saved as '{filename}'.")
+            stat_change("")
 
         stat_change("") if stat_change else None
 

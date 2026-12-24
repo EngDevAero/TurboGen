@@ -259,8 +259,10 @@ class ImpellerDesign:
         elif distrib == "bspline":
             beta = blade_span_frac_config["beta"]
             ctrl_pts = [[pt[0], np.radians(pt[1])] for pt in beta["ctrl_pts"]]
-            deg = beta["deg"]
-            _, beta_arr = Curves.bspline_coordinates(ctrl_pts, deg, self.res)
+            x_arr, y_arr = Curves.bspline_coordinates(ctrl_pts, self.res)
+
+            m_norm = m_prime_arr / m_prime_arr[-1]
+            beta_arr = np.interp(m_norm, x_arr, y_arr)
 
         else:
             raise ValueError(
@@ -291,8 +293,7 @@ class ImpellerDesign:
 
         elif distrib == "bspline":
             ctrl_pts = blade_span_frac_config["t_b"]["ctrl_pts"]
-            deg = blade_span_frac_config["t_b"]["deg"]
-            _, t_b_dtrib = Curves.bspline_coordinates(ctrl_pts, deg, self.res)
+            _, t_b_dtrib = Curves.bspline_coordinates(ctrl_pts, self.res)
 
         else:
             raise ValueError(
@@ -375,8 +376,8 @@ class ImpellerDesign:
             x_arr = self.blade_vals[surf]["x_arr"]
             r_arr = self.blade_vals[surf]["r_arr"]
             mid_pt_arr = self.blade_vals[surf]["camber"]
-            periodic_low = self.blade_vals[surf]["periodic_high"]
-            periodic_high = self.blade_vals[surf]["periodic_low"]
+            periodic_low = self.blade_vals[surf]["periodic_low"]
+            periodic_high = self.blade_vals[surf]["periodic_high"]
             return x_arr, r_arr, mid_pt_arr, periodic_low, periodic_high
 
         x_h_arr, r_h_arr, mid_pt_h_arr, periodic_low_h, periodic_high_h = (

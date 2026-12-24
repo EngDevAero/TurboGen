@@ -27,7 +27,9 @@ class ImpPlots:
 
         self.theme = set_theme(dark_mode)
 
-    def plot_meridional_profiles(self) -> None:
+    def plot_meridional_profiles(
+        self, save: bool = False
+    ) -> str | None:
         fig, ax = plt.subplots()
 
         ax.axis("equal")
@@ -137,13 +139,20 @@ class ImpPlots:
 
         ax.grid()
 
+        if save:
+            filename = "meridional_profile.png"
+            fig.savefig(filename, facecolor=fig.get_facecolor())
+            return filename
+
     def plot_angle_distribution(
         self,
         span_frac: float,
         blade_span_frac_config: BladeConfigAtSpanFrac,
         legend: bool = True,
-    ) -> None:
+        save: bool = False,
+    ) -> str | None:
         fig, ax = plt.subplots()
+        ax.set_title(f"Angle distributions at span fraction = {span_frac}")
         ax.set_xlabel("M-Prime (LE to TE)")
         ax.set_ylabel(r"Theta $\theta$ (deg)")
 
@@ -180,13 +189,21 @@ class ImpPlots:
         if legend:
             fig.legend()
 
+        if save:
+            span_frac_str = str(span_frac).replace(".", "")
+            filename = f"angle_distributions_at_{span_frac_str}.png"
+            fig.savefig(filename, facecolor=fig.get_facecolor())
+            return filename
+
     def plot_blade_thickness_curve(
         self,
         span_frac: float,
         blade_span_frac_config: BladeConfigAtSpanFrac,
         legend: bool = True,
-    ) -> None:
+        save: bool = False,
+    ) -> str | None:
         fig, ax = plt.subplots()
+        ax.set_title(f"Blade thickness at span fraction = {span_frac}")
         ax.set_xlabel("M-Prime (LE to TE)")
         ax.set_ylabel(r"Blade thickness $t_b$ (m)")
 
@@ -217,10 +234,21 @@ class ImpPlots:
         if legend:
             fig.legend()
 
+        if save:
+            span_frac_str = str(span_frac).replace(".", "")
+            filename = f"blade_thickness_distribution_at_{span_frac_str}.png"
+            fig.savefig(filename, facecolor=fig.get_facecolor())
+            return filename
+
     def plot_blade_profile(
-        self, span_frac: float, ang="deg", legend: bool = False
-    ) -> None:
+        self,
+        span_frac: float,
+        ang="deg",
+        legend: bool = False,
+        save: bool = False,
+    ) -> str | None:
         fig, ax = plt.subplots()
+        ax.set_title(f"Blade profile at span fraction = {span_frac}")
         ax.set_xlabel("M-Prime (LE to TE)")
         ax.set_ylabel(r"Theta $\theta$ (deg)")
 
@@ -294,12 +322,19 @@ class ImpPlots:
         if legend:
             fig.legend()
 
+        if save:
+            span_frac_str = str(span_frac).replace(".", "")
+            filename = f"blade_profile_at_{span_frac_str}.png"
+            fig.savefig(filename, facecolor=fig.get_facecolor())
+            return filename
+
     def plot_spline_spanwise(
         self,
         res: int,
         stream_frac_list: list[float] | None,
-        ang = "deg",
-    ) -> None:
+        ang="deg",
+        save: bool = False,
+    ) -> str | None:
         """
         Plot every span spline from hub to tip at the specified stream
         location.
@@ -313,12 +348,12 @@ class ImpPlots:
         if stream_frac_list is None:
             stream_frac_list = [0.1, 0.5, 0.9]
 
-        dens=self.imp_gen_val["span_dens"]
-        span=imp_design_vals_ordered["span_dens"]
-        SS_dens=self.imp_gen_val["SS_ordered"]
-        PS_dens=self.imp_gen_val["PS_ordered"]
-        SS=imp_design_vals_ordered["SS_ordered"]
-        PS=imp_design_vals_ordered["PS_ordered"]
+        dens = self.imp_gen_val["span_dens"]
+        span = imp_design_vals_ordered["span_dens"]
+        SS_dens = self.imp_gen_val["SS_ordered"]
+        PS_dens = self.imp_gen_val["PS_ordered"]
+        SS = imp_design_vals_ordered["SS_ordered"]
+        PS = imp_design_vals_ordered["PS_ordered"]
 
         if ang == "deg":
             SS_dens = UnitConverter.rad_to_deg(rad=SS_dens)
@@ -364,3 +399,8 @@ class ImpPlots:
 
         ax.grid()
         fig.legend()
+
+        if save:
+            filename = "spline_spanwise.png"
+            fig.savefig(filename, facecolor=fig.get_facecolor())
+            return filename

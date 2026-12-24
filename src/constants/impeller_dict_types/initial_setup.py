@@ -82,7 +82,6 @@ class _CurveConfig(TypedDict):
     val: float
 
     # If 'distrib' == 'bspline'
-    deg: int
     ctrl_pts: list[list]
 
 

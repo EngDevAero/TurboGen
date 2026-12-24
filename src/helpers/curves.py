@@ -233,7 +233,7 @@ class Curves:
         return x_new, y_new
 
     @staticmethod
-    def bspline_coordinates(ctrl_pts: list[list], deg: int, n_pts: int) -> Coords2D:
+    def bspline_coordinates(ctrl_pts: list[list], n_pts: int) -> Coords2D:
         """
         Generates the coordinates for the Bezier curve from the given control points.
 
@@ -247,6 +247,8 @@ class Curves:
         n_pts:    Number of coordinate points to be generated on the curve.
         """
         pts_arr = np.array(ctrl_pts, dtype=float)
+        deg = len(pts_arr) - 1
+
         knots = np.r_[np.zeros(deg + 1), np.ones(deg + 1)]
         curve = BSpline(knots, pts_arr, deg)
         t = np.linspace(0, 1, n_pts)

@@ -153,7 +153,7 @@ class BladePlots2D:
         if disp_beta_unit == "deg":
             beta_arr = UnitConverter.rad_to_deg(rad=beta_arr)
 
-        label = rf"$\beta$ at span fraction = {span_frac}"
+        label = "Blade angle"
         ax.plot(m_prime_arr, beta_arr, label=label, **settings)
 
     @staticmethod
@@ -173,7 +173,7 @@ class BladePlots2D:
         if disp_theta_unit == "deg":
             camber = UnitConverter.rad_to_deg(rad=camber)
 
-        label = f"Camber at span fraction = {span_frac}"
+        label = "Blade camber"
         ax.plot(m_prime_arr, camber, label=label, **settings)
 
     @staticmethod
@@ -188,7 +188,7 @@ class BladePlots2D:
         settings = {}
         settings.update(line_kwargs)
 
-        label = rf"$t_b$ at span fraction = {span_frac}"
+        label = r"Blade thickness $t_b$"
         ax.plot(m_prime_arr, t_b_arr, label=label, **settings)
 
     @staticmethod
@@ -250,50 +250,3 @@ class BladePlots2D:
         label_og_PS = "Pressure surface of the original blade profile"
         ax.plot([], [], linestyle="", marker=marker_SS, color="k", label=label_og_SS)
         ax.plot([], [], linestyle="", marker=marker_PS, color="k", label=label_og_PS)
-
-
-class BladePlots3D:
-    @staticmethod
-    def create_figure(axes_lim: float | None = None) -> FigComponents3D:
-        fig = plt.figure()
-        ax = fig.add_subplot(projection="3d")
-        ax.set_xlabel("x (m)")
-        ax.set_ylabel("y (m)")
-        ax.set_zlabel("z (m)")
-
-        # Equal axes
-        if axes_lim:
-            lim = -axes_lim / 2, axes_lim / 2
-            ax.set_xlim(lim)
-            ax.set_ylim(lim)
-            ax.set_zlim(lim)
-        return fig, ax
-
-    @staticmethod
-    def plot_surface(cart_coords_3d: Coords3D, ax: AxesFigure3D, **line_kwargs):
-        # Custom settings
-        settings = {}
-        settings.update(line_kwargs)
-
-        ax.set_box_aspect((1, 1, 1))
-        x, y, z = cart_coords_3d
-        ax.plot_wireframe(x, y, z, **settings)
-
-    @staticmethod
-    def plot_spline(cart_coords_3d: Coords3D, ax: AxesFigure3D, **line_kwargs):
-        # Custom settings
-        settings = {}
-        settings.update(line_kwargs)
-
-        ax.set_box_aspect((1, 1, 1))
-        x, y, z = cart_coords_3d
-        ax.plot(x, y, z, **settings)
-
-    @staticmethod
-    def get_axes_limit(imp_design, f: float = 1.3) -> float:
-        xmax = max(imp_design.pt_h2[1], imp_design.pt_s2[1])
-        zmax = max(imp_design.pt_h2[0], imp_design.pt_s2[0])
-        zmin = min(imp_design.pt_h1[0], imp_design.pt_s1[0])
-        xlim = xmax * 2 * f
-        zlim = (zmax - zmin) * f
-        return max(abs(xlim), abs(zlim))

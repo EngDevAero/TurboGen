@@ -77,12 +77,40 @@ class ArgParse:
                 help="Specify streamwise fraction(s)",
             )
 
-        def _show_args():
+        def _plot_args():
+            # Meridional profile
+            parser.add_argument(
+                "--plot-meridional",
+                action="store_true",
+                help="Plot the meridional profile",
+            )
+
+            # Angle distribution
+            parser.add_argument(
+                "--plot-ang-distrib",
+                action="store_true",
+                help="Plot the blade's angle distributions",
+            )
+
+            # Thickness distribution
+            parser.add_argument(
+                "--plot-tb-distrib",
+                action="store_true",
+                help="Plot blade thickness distribution",
+            )
+
+            # Blade profile
+            parser.add_argument(
+                "--plot-blade-prof",
+                action="store_true",
+                help="Plot blade profile",
+            )
+
             # Design profiles
             parser.add_argument(
-                "--plot-design-profs",
+                "--plot-all",
                 action="store_true",
-                help="Plot design profiles",
+                help="Plot all design profiles",
             )
 
             # Spline spanwise check
@@ -92,6 +120,14 @@ class ArgParse:
                 help="Plot spline spanwise to check if it crosses through design points",
             )
 
+            # Save plots
+            parser.add_argument(
+                "--save-plots",
+                action="store_true",
+                help="Save all plotted figures",
+            )
+
+        def _preview_args():
             # Preview with PyVista
             parser.add_argument(
                 "-p",
@@ -127,7 +163,8 @@ class ArgParse:
 
         _run_args()
         _blade_frac_args()
-        _show_args()
+        _plot_args()
+        _preview_args()
         _export_args()
 
         return parser
@@ -157,27 +194,40 @@ class ArgParse:
         design_constrains, blade_span_frac = read_setup_dir(dir)
         Interface.show_info(design_constrains, blade_span_frac, hooks=hooks)
 
+        # Plots
+        plot_meridional = args.plot_meridional if args.plot_meridional else False
+        plot_ang_distrib = args.plot_ang_distrib if args.plot_ang_distrib else False
+        plot_t_b_distrib = args.plot_tb_distrib if args.plot_tb_distrib else False
+        plot_blade_prof = args.plot_blade_prof if args.plot_blade_prof else False
+        plot_all = args.plot_all if args.plot_all else False
+        save = args.save_plots if args.save_plots else False
+
         # 2D parameters
-        plot = args.plot_design_profs if args.plot_design_profs else False
         span_frac_list = args.span_frac if args.span_frac else None
         imp_design = RunSequences.get_calc_2D_parameters(
             design_constrains,
             blade_span_frac,
-            plot=plot,
+            plot_meridional=plot_meridional,
+            plot_ang_distrib=plot_ang_distrib,
+            plot_t_b_distrib=plot_t_b_distrib,
+            plot_blade_prof=plot_blade_prof,
+            plot_all=plot_all,
             span_frac_list=span_frac_list,
+            save=save,
             hooks=hooks,
         )
-        plt.show()
 
         # 3D parameters
-        plot_check_span = args.plot_check_span if args.plot_check_span else False
         stream_frac_list = args.stream_frac if args.stream_frac else None
+        plot_check_span = args.plot_check_span if args.plot_check_span else False
         imp_design = RunSequences.get_calc_3D_parameters(
             imp_design,
             plot_check_span=plot_check_span,
             stream_frac_list=stream_frac_list,
+            save=save,
             hooks=hooks,
         )
+
         plt.show()
 
         # Downstream arguments

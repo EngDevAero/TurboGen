@@ -85,14 +85,14 @@ class Interface:
 
             if beta["distrib"] == "bspline":
                 stat_change(
-                    f"{' '*4}Beta distribution     : {beta['deg']} degrees B-spline"
+                    f"{' '*4}Beta distribution     : B-spline"
                 )
             else:
                 stat_change(f"{' '*4}Beta distribution     : Constant")
 
             if t_b["distrib"] == "bspline":
                 stat_change(
-                    f"{' '*4}Thickness distribution: {t_b['deg']} degrees B-spline"
+                    f"{' '*4}Thickness distribution: B-spline"
                 )
             else:
                 stat_change(f"{' '*4}Thickness distribution: Constant")

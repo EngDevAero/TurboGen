@@ -18,10 +18,10 @@ can be displayed as a single passage or as the full component.
 - Spanwise spline check at chosen stream fractions.
 
 ![Meridional profile](docs/assets/meridional_plot.png)
-![Blade's angle distributions](docs/assets/angles_distributions.png)
-![Blade thickness distribution](docs/assets/blade_thickness_distribution.png)
-![Blade profile](docs/assets/blade_profile.png)
-![Spanwise splines](docs/assets/spanwise_splines.png)
+![Blade's angle distributions](docs/assets/angles_distributions_at_05.png)
+![Blade thickness distribution](docs/assets/blade_thickness_distribution_at_05.png)
+![Blade profile](docs/assets/blade_profile_at_05.png)
+![Spanwise splines](docs/assets/spline_spanwise.png)
 
 ### 3D components
 - Single passage, Full impeller
@@ -305,11 +305,20 @@ Blade profile configuration.
 | `--span-frac` | `SPAN_FRACTION...` | `float` | Specify span fraction(s). |
 | `--stream-frac` | `STREAM_FRACTION...` | `float` | Specify streamwise fraction(s). |
 
+### Plot
+| Flag | Argument | Type | Description |
+| --- | --- | --- | --- |
+| `--plot-meridional` | `---` | `---` | Plot the meridional profile. |
+| `--plot-ang-distrib` | `---` | `---` | Plot the blade's angle distributions. |
+| `--plot-tb-distrib` | `---` | `---` | Plot blade thickness distribution. |
+| `--plot-blade-prof` | `---` | `---` | Plot blade profile. |
+| `--plot-check-span` | `---` | `---` | Plot spline spanwise to check if it crosses through design points. |
+| `--plot-all` | `---` | `---` | Plot all design profiles. |
+| `--save-plots` | `---` | `---` | Save all plotted figures. |
+
 ### Show
 | Flag | Argument | Type | Description |
 | --- | --- | --- | --- |
-| `--plot-design-profs` | `---` | `---` | Plot design profiles. |
-| `--plot-check-span` | `---` | `---` | Plot spline spanwise to check if it crosses through design points. |
 | `-p`, `--preview` | `---` | `---` | Preview created geometries. |
 | `--edges` | `---` | `---` | Show edges in preview. |
 
