@@ -2,22 +2,16 @@
 
 from build123d import (
     Axis,
-    Line,
     Spline,
-    BuildLine,
     Shell,
     Solid,
     Wire,
     Edge,
     export_step,
     Compound,
-    revolve,
     Vertex,
     Vector,
-    Polyline,
-    Pos,
     Face,
-    loft,
 )
 
 from typing import Literal
@@ -28,11 +22,13 @@ from src.helpers import CoordinateConverter, Hooks
 
 from src.constants.data_types import Coords3D
 from src.constants.impeller_dict_types import (
-    BREPParams,
     ImpDmainVals,
     ImpDesignVals,
     ImpDmainStlines,
     ImpBladeVals,
+    BREPSplines,
+    BREPFaces,
+    BREPSolids,
 )
 from src.constants.literal_types import EndWallCornerLabel, RotationDirect
 
@@ -43,6 +39,8 @@ class BREPModelling:
     ----------
     imp_design_vals:    Dictionary containing data values at every calculated span fraction.
     d_periodic:         Theta value from the camber to periodic boundary (rad).
+    periodic_offset:    Theta value offset for the blade so the periodic passage can contain
+                        all splitter blades (rad).
     theta_direct:       Theta direction.
     tip_clrance:        Blade tip clearance (m).
     scale:              Scaling factor for component.
@@ -52,38 +50,43 @@ class BREPModelling:
         self,
         imp_design_vals: ImpDesignVals,
         d_periodic: float,
+        periodic_offset: float | None,
         theta_direct: RotationDirect,
         tip_clrance: float | None,
         scale: float = 1000,
     ):
         self.imp_design_vals = imp_design_vals
         self.d_periodic = d_periodic
+        self.periodic_offset = periodic_offset
         self.theta_direct: RotationDirect = theta_direct
         self.tip_clrance = tip_clrance
         self.scale = scale
 
-        self.brep_params: BREPParams = {
-            "splines": {
-                "blade_surfs": {},
-                "end_walls": {},
-                "stlines": {},
-            },
+        self.brep_splines: BREPSplines = {
+            "blade_surfs": {},
+            "splitters_surfs": {},
+            "end_walls": {},
+            "stlines": {},
         }
-        self.faces = {
+        self.faces: BREPFaces = {
             "inlet_dmain": {},
             "outlet_dmain": {},
             "blade_surfs": {},
+            "splitters_surfs": {},
             "blade_pass_surfs": {},
             "end_walls": {},
             "periodic_faces": {},
         }
-        self.solids = {
+        self.solids: BREPSolids = {
             "shroud_inlet_dmain": {},
             "blade_pass_dmain": {},
             "blade": {},
+            "splitters": {},
             "shroud_blade_pass_dmain": {},
             "shroud_outlet_dmain": {},
         }
+
+        self.build123d = None
 
     def load_splines(
         self,
@@ -98,7 +101,7 @@ class BREPModelling:
         """
         Convert coordinates of all splines that are necessary for the
         construction of the comonent from cylindrical to Cartesian
-        and write it to self.brep_params.
+        and write it to self.brep_splines.
         """
         if hooks and hooks.on_loading:
             hooks.on_loading(
@@ -106,8 +109,9 @@ class BREPModelling:
                 "coordinates into Cartesian coordinates"
             )
 
-        # Blade surface
+        # Blade/Splitters surface
         self._blade_splines()
+        self._splitter_splines()
 
         # End walls
         self._blade_domain_end_wall_splines(
@@ -122,32 +126,61 @@ class BREPModelling:
         self._outlet_domain_streamlines(outlet_dmain_stlines=outlet_dmain_stlines)
 
         if hooks and hooks.on_stat_change:
-            hooks.on_stat_change(f"{" "*4}Done.\n")
+            hooks.on_stat_change(f"{' ' * 4}Done.\n")
 
     def _blade_splines(self) -> None:
         """
         Convert all blade surface cylindrical coordinates to Cartesian coordinates
-        at every specified span fraction and write to self.brep_params.
+        at every specified span fraction and write to self.brep_splines.
         """
-        blade_surfs = self.brep_params["splines"]["blade_surfs"]
+        blade_surfs = self.brep_splines["blade_surfs"]
 
-        for key, value in self.imp_design_vals.items():
+        for key, value in self.imp_design_vals["blade"].items():
             blade_surfs[key] = {}
 
             blade_surfs[key]["SS"] = (
                 CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                    x=self.imp_design_vals[key]["x_arr"],
-                    r=self.imp_design_vals[key]["r_arr"],
-                    theta=self.theta_direct * self.imp_design_vals[key]["SS"],
+                    x=value["x_arr"],
+                    r=value["r_arr"],
+                    theta=self.theta_direct * value["SS"],
                 )
             )
             blade_surfs[key]["PS"] = (
                 CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                    x=self.imp_design_vals[key]["x_arr"],
-                    r=self.imp_design_vals[key]["r_arr"],
-                    theta=self.theta_direct * self.imp_design_vals[key]["PS"],
+                    x=value["x_arr"],
+                    r=value["r_arr"],
+                    theta=self.theta_direct * value["PS"],
                 )
             )
+
+    def _splitter_splines(self) -> None:
+        """
+        Convert all splitter surface cylindrical coordinates to Cartesian coordinates
+        at every specified span fraction and write to self.brep_splines.
+        """
+        splitter_surfs = self.brep_splines["splitters_surfs"]
+
+        for splitter_str, span_frac_vals in self.imp_design_vals["splitters"].items():
+            splitter_surfs[splitter_str] = {}
+            surfs = splitter_surfs[splitter_str]
+
+            for span_frac, vals in span_frac_vals.items():
+                surfs[span_frac] = {}
+
+                surfs[span_frac]["SS"] = (
+                    CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                        x=vals["x_arr"],
+                        r=vals["r_arr"],
+                        theta=self.theta_direct * vals["SS"],
+                    )
+                )
+                surfs[span_frac]["PS"] = (
+                    CoordinateConverter.cylindrical_to_cartesian_coordinates(
+                        x=vals["x_arr"],
+                        r=vals["r_arr"],
+                        theta=self.theta_direct * vals["PS"],
+                    )
+                )
 
     def _blade_domain_end_wall_splines(
         self,
@@ -157,9 +190,9 @@ class BREPModelling:
         """
         Convert blade cambers coordinates at end walls from cylindrical coordinates
         to Cartesian coordinates at every specified span fraction and write to
-        self.brep_params.
+        self.brep_splines.
         """
-        end_walls = self.brep_params["splines"]["end_walls"]
+        end_walls = self.brep_splines["end_walls"]
 
         end_walls["hub_camber"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
@@ -187,9 +220,9 @@ class BREPModelling:
         """
         Convert inlet domain coordinates at mid point of the end walls from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write to
-        self.brep_params.
+        self.brep_splines.
         """
-        end_walls = self.brep_params["splines"]["end_walls"]
+        end_walls = self.brep_splines["end_walls"]
 
         end_walls["inlet_hub_mid_sect"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
@@ -219,9 +252,9 @@ class BREPModelling:
         """
         Convert outlet domain coordinates at mid point of the end walls from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write to
-        self.brep_params.
+        self.brep_splines.
         """
-        end_walls = self.brep_params["splines"]["end_walls"]
+        end_walls = self.brep_splines["end_walls"]
 
         end_walls["outlet_hub_mid_sect"] = (
             CoordinateConverter.cylindrical_to_cartesian_coordinates(
@@ -252,17 +285,16 @@ class BREPModelling:
         """
         Convert inlet domain streamline coordinates at mid point from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write
-        every streamlines coordinates to self.brep_params as a single list.
+        every streamlines coordinates to self.brep_splines as a single list.
         """
-        self.brep_params["splines"]["stlines"]["inlet_dmain"] = []
+        self.brep_splines["stlines"]["inlet_dmain"] = []
 
-        inlet_dmain = self.brep_params["splines"]["stlines"]["inlet_dmain"]
-        for span_frac, vals in inlet_dmain_stlines.items():
+        inlet_dmain = self.brep_splines["stlines"]["inlet_dmain"]
+        for vals in inlet_dmain_stlines.values():
             stline = CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=inlet_dmain_stlines[span_frac]["x_arr"],
-                r=inlet_dmain_stlines[span_frac]["r_arr"],
-                theta=self.theta_direct
-                * inlet_dmain_stlines[span_frac]["theta_mid_arr"],
+                x=vals["x_arr"],
+                r=vals["r_arr"],
+                theta=self.theta_direct * vals["theta_mid_arr"],
             )
             inlet_dmain.append([stline])
 
@@ -270,23 +302,23 @@ class BREPModelling:
         """
         Convert outlet domain streamline coordinates at mid point from cylindrical
         coordinates to Cartesian coordinates at every specified span fraction and write
-        every streamlines coordinates to self.brep_params as a single list.
+        every streamlines coordinates to self.brep_splines as a single list.
         """
-        self.brep_params["splines"]["stlines"]["outlet_dmain"] = []
-        outlet_dmain = self.brep_params["splines"]["stlines"]["outlet_dmain"]
-        for span_frac, vals in outlet_dmain_stlines.items():
+        self.brep_splines["stlines"]["outlet_dmain"] = []
+
+        outlet_dmain = self.brep_splines["stlines"]["outlet_dmain"]
+        for vals in outlet_dmain_stlines.values():
             stline = CoordinateConverter.cylindrical_to_cartesian_coordinates(
-                x=outlet_dmain_stlines[span_frac]["x_arr"],
-                r=outlet_dmain_stlines[span_frac]["r_arr"],
-                theta=self.theta_direct
-                * outlet_dmain_stlines[span_frac]["theta_mid_arr"],
+                x=vals["x_arr"],
+                r=vals["r_arr"],
+                theta=self.theta_direct * vals["theta_mid_arr"],
             )
             outlet_dmain.append([stline])
 
     def end_wall_faces(self) -> None:
         """
         Revolve all end wall splines around the z axis that is stored in
-        self.brep_params.
+        self.brep_splines.
 
         The 'end walls' includes: hub wall, shroud wall and
         tip surface (not an actual surface but for separating the main
@@ -306,7 +338,7 @@ class BREPModelling:
         }
 
         self.end_walls_surfs = []
-        for key, spline in self.brep_params["splines"]["end_walls"].items():
+        for key, spline in self.brep_splines["end_walls"].items():
             label = label_pointers.get(key, key)  # Fall back to key itself
             self._end_wall(label, spline)
 
@@ -321,10 +353,11 @@ class BREPModelling:
         pts_list = self._convert_to_point_list(spline_coords)
         spline = Spline(*pts_list)
         d_theta = np.degrees(self.d_periodic)
+        offset = np.degrees(self.periodic_offset) if self.periodic_offset else 0
 
         # Find coordinates of the four corners
-        start = spline.rotate(Axis.Z, -d_theta)
-        end = spline.rotate(Axis.Z, d_theta)
+        start = spline.rotate(Axis.Z, -d_theta - offset)
+        end = spline.rotate(Axis.Z, d_theta - offset)
         corners = {
             "corner_inlet_1": start @ 0,
             "corner_outlet_1": start @ 1,
@@ -364,11 +397,11 @@ class BREPModelling:
 
     def _blade_SS_PS(self) -> tuple[Shell, Shell]:
         """Create the blade's SS and PS by lofting all blade profiles create spanwise."""
-        blade_splines = self.brep_params["splines"]["blade_surfs"]
+        blade_splines = self.brep_splines["blade_surfs"]
 
         SS_spline_list = []
         PS_spline_list = []
-        for span_frac, _ in blade_splines.items():
+        for span_frac in blade_splines:
             SS_spline = blade_splines[span_frac]["SS"]
             PS_spline = blade_splines[span_frac]["PS"]
             SS_pts_list = self._convert_to_point_list(SS_spline)
@@ -393,7 +426,7 @@ class BREPModelling:
         def _blade_surface_point(
             pt_name: Literal["LE_at_hub", "TE_at_hub", "LE_at_tip", "TE_at_tip"],
         ) -> Vertex:
-            blade_surfs = self.brep_params["splines"]["blade_surfs"]
+            blade_surfs = self.brep_splines["blade_surfs"]
             pointers = {
                 "LE_at_hub": ["0.0", 0],
                 "TE_at_hub": ["0.0", -1],
@@ -415,6 +448,85 @@ class BREPModelling:
         TE_at_hub = _blade_surface_point("TE_at_hub")
         LE_at_tip = _blade_surface_point("LE_at_tip")
         TE_at_tip = _blade_surface_point("TE_at_tip")
+
+        return LE_at_hub, TE_at_hub, LE_at_tip, TE_at_tip
+
+    def splitters_surface_faces(self) -> bool:
+        """Create blade's SS and PS and label it's corners for reference."""
+        for splitter_str in self.brep_splines["splitters_surfs"]:
+            SS, PS = self._splitter_SS_PS(splitter_str)
+            LE_at_hub, TE_at_hub, LE_at_tip, TE_at_tip = self._splitter_SS_corners(
+                splitter_str
+            )
+
+            self.faces["splitters_surfs"][splitter_str] = {}
+            self.faces["splitters_surfs"][splitter_str] = {
+                "SS": SS,
+                "PS": PS,
+                "LE_at_hub": LE_at_hub,
+                "TE_at_hub": TE_at_hub,
+                "LE_at_tip": LE_at_tip,
+                "TE_at_tip": TE_at_tip,
+            }
+
+        return bool(self.brep_splines["splitters_surfs"])
+
+    def _splitter_SS_PS(self, splitter_str: str) -> tuple[Shell, Shell]:
+        """Create the splitter's SS and PS by lofting all blade profiles create spanwise."""
+        splitter_surfs = self.brep_splines["splitters_surfs"]
+        splitter_splines = splitter_surfs[splitter_str]
+
+        SS_spline_list = []
+        PS_spline_list = []
+        for span_frac in splitter_splines:
+            SS_spline = splitter_splines[span_frac]["SS"]
+            PS_spline = splitter_splines[span_frac]["PS"]
+            SS_pts_list = self._convert_to_point_list(SS_spline)
+            PS_pts_list = self._convert_to_point_list(PS_spline)
+            SS_spline_list.append(Spline(*SS_pts_list))
+            PS_spline_list.append(Spline(*PS_pts_list))
+
+        # Splitter surface
+        SS = self._create_surface(SS_spline_list)
+        PS = self._create_surface(PS_spline_list)
+        SS.label = "SS"
+        PS.label = "PS"
+
+        return SS, PS
+
+    def _splitter_SS_corners(
+        self, splitter_str: str
+    ) -> tuple[Vertex, Vertex, Vertex, Vertex]:
+        """
+        Create vertices on all four corners of the splitter SS using the first
+        and final points on the SS splines at hub and tip.
+        """
+
+        def _splitter_surface_point(
+            pt_name: Literal["LE_at_hub", "TE_at_hub", "LE_at_tip", "TE_at_tip"],
+        ) -> Vertex:
+            splitter_surfs = self.brep_splines["splitters_surfs"][splitter_str]
+            pointers = {
+                "LE_at_hub": ["0.0", 0],
+                "TE_at_hub": ["0.0", -1],
+                "LE_at_tip": ["1.0", 0],
+                "TE_at_tip": ["1.0", -1],
+            }
+            span_frac = pointers[pt_name][0]
+            pt_idx = pointers[pt_name][1]
+
+            pt = []
+            for spline in splitter_surfs[span_frac]["SS"]:
+                pt.append(spline[pt_idx] * self.scale)
+            vertex = Vertex(pt[0], pt[1], pt[2])
+            vertex.label = pt_name
+            return vertex
+
+        # Vertices
+        LE_at_hub = _splitter_surface_point("LE_at_hub")
+        TE_at_hub = _splitter_surface_point("TE_at_hub")
+        LE_at_tip = _splitter_surface_point("LE_at_tip")
+        TE_at_tip = _splitter_surface_point("TE_at_tip")
 
         return LE_at_hub, TE_at_hub, LE_at_tip, TE_at_tip
 
@@ -490,7 +602,7 @@ class BREPModelling:
         dmain:  Decides whether to get the streamlines from inlet/outlet domain.
         idx:    Extract the first/final points on the streamline.
         """
-        dmain = self.brep_params["splines"]["stlines"][dmain]
+        dmain = self.brep_splines["stlines"][dmain]
 
         pts = []
         for stline in dmain:
@@ -728,18 +840,17 @@ class BREPModelling:
         )
 
     def _get_surface_revolved_spline_both_sides(
-        self, spline: Spline, rad: float | None = None, axis=Axis.Z
+        self, spline: Spline, axis=Axis.Z
     ) -> Shell:
         """
         Rotate the spline in the negative direction then revolves it to the
         positive direction twice that degrees, which is equivalent to rotating
         the spline in both directions. Return the surface at the end.
         """
-        if rad:
-            deg = np.degrees(rad)
-        else:
-            deg = np.degrees(self.d_periodic)
-        start = spline.rotate(axis, -deg)
+        deg = np.degrees(self.d_periodic)
+        offset = np.degrees(self.periodic_offset) if self.periodic_offset else 0
+
+        start = spline.rotate(axis, -deg - offset)
         return Shell.revolve(start, deg * 2, axis)
 
     def _get_leading_trailing_arcs(self, surf_name: str) -> tuple[Edge, Edge]:
@@ -930,7 +1041,7 @@ class BREPModelling:
 
             return {"SS": (x_SS, y_SS, z_SS), "PS": (x_PS, y_PS, z_PS)}
 
-        splines = self.brep_params["splines"]["blade_surfs"]
+        splines = self.brep_splines["blade_surfs"]
         sects = list(splines.values())
 
         if hub_extend:
@@ -941,7 +1052,6 @@ class BREPModelling:
             tip_sect = _extend_profile(sects[-1], sects[-2], tip_extend)
             sects.append(tip_sect)
 
-        blade_splines = self.brep_params["splines"]["blade_surfs"]
         outlines = [_blade_profile(sect) for sect in sects]
         sides = Shell.make_loft(outlines, ruled=False).faces()
         caps = [Face.make_surface(outlines[0]), Face.make_surface(outlines[-1])]
@@ -954,6 +1064,84 @@ class BREPModelling:
             return solid
         self.solids["blade"] = solid
 
+    def splitters_solid(
+        self,
+        hub_extend: float = 0.0,
+        tip_extend: float = 0.0,
+    ) -> list[Solid] | None:
+        """Create solid for every splitter stored."""
+        solids = []
+        for splitter_str in self.brep_splines["splitters_surfs"]:
+            solid = self._splitter_solid(splitter_str, hub_extend, tip_extend)
+
+            # Only store to 'self.solids' when no extension is
+            # applied (actual blade geometry).
+            if hub_extend or tip_extend:
+                solids.append(solid)
+            else:
+                self.solids["splitters"][splitter_str] = {}
+                self.solids["splitters"][splitter_str] = solid
+        return solids
+
+    def _splitter_solid(
+        self,
+        splitter_str: str,
+        hub_extend: float = 0.0,
+        tip_extend: float = 0.0,
+    ) -> Solid:
+        """
+        Create the splitter as a solid. As the hub/tip blade profiles sits exactly
+        on the end walls, the customisable hub/tip extension allows trimming
+        out the left over surfaces. The extension is determined as a fraction
+        of 'extension length / distance between the span profiles'.
+
+        Using extension will only create a temporary solid for CUTTING ONLY.
+
+        Parameters
+        ----------
+        hub_extend: Extend the blade solid spanwise from hub.
+        tip_extend: Extend the blade solid spanwise from tip.
+        """
+
+        def _blade_profile(sect):
+            SS_spline = Spline(*self._convert_to_point_list(sect["SS"]))
+            PS_spline = Spline(*self._convert_to_point_list(sect["PS"]))
+            return Wire([SS_spline, PS_spline])
+
+        def _extend_profile(blade_profile, wall_profile, extend: float):
+            SS_blade, SS_wall = blade_profile["SS"], wall_profile["SS"]
+            x_blade, y_blade, z_blade = SS_blade
+            x_wall, y_wall, z_wall = SS_wall
+            x_SS = x_blade + extend * (x_blade - x_wall)
+            y_SS = y_blade + extend * (y_blade - y_wall)
+            z_SS = z_blade + extend * (z_blade - z_wall)
+
+            PS_blade, PS_wall = blade_profile["PS"], wall_profile["PS"]
+            x_blade, y_blade, z_blade = PS_blade
+            x_wall, y_wall, z_wall = PS_wall
+            x_PS = x_blade + extend * (x_blade - x_wall)
+            y_PS = y_blade + extend * (y_blade - y_wall)
+            z_PS = z_blade + extend * (z_blade - z_wall)
+
+            return {"SS": (x_SS, y_SS, z_SS), "PS": (x_PS, y_PS, z_PS)}
+
+        splines = self.brep_splines["splitters_surfs"][splitter_str]
+        sects = list(splines.values())
+
+        if hub_extend:
+            hub_sect = _extend_profile(sects[0], sects[1], hub_extend)
+            sects.insert(0, hub_sect)
+
+        if tip_extend:
+            tip_sect = _extend_profile(sects[-1], sects[-2], tip_extend)
+            sects.append(tip_sect)
+
+        outlines = [_blade_profile(sect) for sect in sects]
+        sides = Shell.make_loft(outlines, ruled=False).faces()
+        caps = [Face.make_surface(outlines[0]), Face.make_surface(outlines[-1])]
+        shell = Shell([*sides, *caps])
+        return Solid(shell, label=splitter_str)
+
     def main_passage_domain_solid(self):
         """
         Create the blade passage domain as a solid using the relevant faces and
@@ -963,10 +1151,11 @@ class BREPModelling:
         """
         # Tip surfaces does not exist if tip clearance is not set,
         # it will be replaced by shroud surfaces.
-        get_shroud_surfs = True if not self.tip_clrance else False
+        get_shroud_surfs = not bool(self.tip_clrance)
 
         sources = self._get_created_faces(
             get_blade_surfs=False,
+            get_splitter_surfs=False,
             get_inlet_outlet_dmain=True,
             get_tip_surfs=True,
             get_shroud_surfs=get_shroud_surfs,
@@ -976,7 +1165,11 @@ class BREPModelling:
         faces = [face for s in sources for face in s.faces()]
         shell = Shell(faces)
         solid = Solid(shell)
-        blade_pass_solid = solid - self.blade_solid(hub_extend=0.1, tip_extend=0.1)
+        blade_pass_solid = solid - self.blade_solid(hub_extend=0.3, tip_extend=0.3)
+        splitters_solids = self.splitters_solid(hub_extend=0.3, tip_extend=0.3)
+        if splitters_solids is not None:
+            for solid in splitters_solids:
+                blade_pass_solid = blade_pass_solid - solid
 
         blade_pass_solid.label = "blade_pass_dmain"
         self.solids["blade_pass_dmain"] = blade_pass_solid
@@ -984,6 +1177,7 @@ class BREPModelling:
     def group_all_faces(
         self,
         get_blade_surfs: bool,
+        get_splitter_surfs: bool,
         get_inlet_outlet_dmain: bool,
         get_tip_surfs: bool,
         get_shroud_surfs: bool,
@@ -992,6 +1186,7 @@ class BREPModelling:
         """Combine created faces."""
         sources = self._get_created_faces(
             get_blade_surfs=get_blade_surfs,
+            get_splitter_surfs=get_splitter_surfs,
             get_inlet_outlet_dmain=get_inlet_outlet_dmain,
             get_tip_surfs=get_tip_surfs,
             get_shroud_surfs=get_shroud_surfs,
@@ -1004,6 +1199,7 @@ class BREPModelling:
     def _get_created_faces(
         self,
         get_blade_surfs: bool,
+        get_splitter_surfs: bool,
         get_inlet_outlet_dmain: bool,
         get_tip_surfs: bool,
         get_shroud_surfs: bool,
@@ -1019,6 +1215,16 @@ class BREPModelling:
                     blade_surfs["PS"].faces(),
                 ]
             )
+
+        if get_splitter_surfs:
+            splitters = self.faces["splitters_surfs"]
+            for splitter_surfs in splitters.values():
+                sources.extend(
+                    [
+                        splitter_surfs["SS"].faces(),
+                        splitter_surfs["PS"].faces(),
+                    ]
+                )
 
         if get_inlet_outlet_dmain:
             inlet_dmain = self.faces["inlet_dmain"]
@@ -1090,10 +1296,11 @@ class BREPModelling:
     def group_all_solids(self) -> Compound:
         """Combine created solids for the periodic passage."""
         groups = []
-        for label, vals in self.solids.items():
-            if not vals:
+        for solid in self.solids.values():
+            if not solid:
                 continue
-            groups.append(vals)
+            groups.append(solid)
+
         return Compound(children=groups, label="periodic_passage")
 
     def full_impeller_surfaces(self, n_blades: int, periodic_passage: Compound):
@@ -1102,7 +1309,6 @@ class BREPModelling:
         copies = []
         for n in range(n_blades):
             for s in periodic_passage:
-                c = copy.copy(s).rotate(Axis.Z, n * pitch)
                 copies.append(self._rotate_surface_copy(surf=s, rad=n * pitch))
         return Compound(children=copies, label="full_impeller")
 
@@ -1133,11 +1339,12 @@ class BREPModelling:
 
         solids = []
         for label, solid in self.solids.items():
-            if label == "blade":  # Skip blade solid
+            if label in ("blade", "splitters"):
+                # Skip blade/splitters solids
                 continue
             if hooks and hooks.on_stat_change:
                 state = "Valid" if solid.is_valid else "Invalid"
-                hooks.on_stat_change(f"{" "*4}{label}: {state}")
+                hooks.on_stat_change(f"{' ' * 4}{label}: {state}")
             solids.append(solid)
 
         if hooks and hooks.on_stat_change:
@@ -1153,7 +1360,7 @@ class BREPModelling:
         fused = solids[0].fuse(*solids[1:])
         fused.label = "periodic_passage"
         if hooks and hooks.on_stat_change:
-            hooks.on_stat_change(f"{" "*4}Done.\n")
+            hooks.on_stat_change(f"{' ' * 4}Done.\n")
         return fused
 
     def _rotate_surface_copy(self, surf, rad):

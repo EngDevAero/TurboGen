@@ -112,7 +112,7 @@ Defines span-wise (`0.0` to `1.0`) curve definitions and blade profile point
 inices across the blade span.
 
 > #### Requirements
-> - **Required keys:** `0.0` and `0.1` must always be present.
+> - **Required keys:** `0.0` and `1.0` must always be present.
 > - **Third span fraction:** Include one additional span fraction key between `0.0` and `1.0`, eg. `0.5`.
 > - **Optional:** Add extra span fraction keys as needed, must be within `0.0` and `1.0`.
 

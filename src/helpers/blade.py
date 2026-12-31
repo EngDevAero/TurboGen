@@ -10,12 +10,11 @@ from .curves import Curves
 
 from .validations import is_arrays_resolution_match
 
-from src.constants.data_types import Array1D, Array1DList, Array2D, Coords2D
+from src.constants.data_types import Array1D, Array1DList, Array2D
 from src.constants.impeller_dict_types import ImpGenVals
 
 
 class Blade:
-
     @staticmethod
     def get_constant_beta_distribution(
         m_prime_arr: Array1D, beta: float = np.radians(20)
@@ -41,7 +40,9 @@ class Blade:
         """
         res = len(beta_arr)
         is_arrays_resolution_match(m_prime_arr, res=res, raise_err=True)
-        return theta_start + cumulative_trapezoid(np.tan(beta_arr), m_prime_arr, initial=0)
+        return theta_start + cumulative_trapezoid(
+            np.tan(beta_arr), m_prime_arr, initial=0
+        )
 
         theta_dtrib = []
         for i in range(res):
@@ -59,8 +60,8 @@ class Blade:
     @staticmethod
     def get_base_SS(
         m_prime_arr: Array1D,
-        camber: Array1D,
         r_arr: Array1D,
+        camber: Array1D,
         t_b_dtrib: Array1D,
     ) -> Array1D:
         """
@@ -69,8 +70,8 @@ class Blade:
         Parameters
         ----------
         m_prime_arr: M-Prime from LE to TE.
-        camber:      Camber line's theta values from LE to TE (rad).
         r_arr:       Radius values from LE to TE (m).
+        camber:      Camber line's theta values from LE to TE (rad).
         t_b_dtrib:   Blade thickness from LE to TE (m).
         """
         t_b_dtrib_from_camber = t_b_dtrib / (2 * r_arr)
@@ -81,8 +82,8 @@ class Blade:
     @staticmethod
     def get_base_PS(
         m_prime_arr: Array1D,
-        camber: Array1D,
         r_arr: Array1D,
+        camber: Array1D,
         t_b_dtrib: Array1D,
     ) -> Array1D:
         """
@@ -92,8 +93,8 @@ class Blade:
         Parameters
         ----------
         m_prime_arr: M-Prime from LE to TE.
-        camber:      Camber line's theta values from LE to TE (rad).
         r_arr:       Radius values from LE to TE (m).
+        camber:      Camber line's theta values from LE to TE (rad).
         t_b_dtrib:   Blade thickness from LE to TE (m).
         """
         t_b_dtrib_from_camber = -t_b_dtrib / (2 * r_arr)
@@ -103,11 +104,11 @@ class Blade:
 
     @staticmethod
     def get_trimmed_LE(
-        i_pt: int,
+        m_prime_arr: Array1D,
+        camber: Array1D,
         SS: Array1D,
         PS: Array1D,
-        camber: Array1D,
-        m_prime_arr: Array1D,
+        i_pt: int,
     ) -> tuple[Array1D, Array1D]:
         """
         Compute the theta values of the leading edge of the base blade profile on both
@@ -145,11 +146,11 @@ class Blade:
 
     @staticmethod
     def get_trimmed_TE(
-        i_pt: int,
+        m_prime_arr: Array1D,
+        camber: Array1D,
         SS: Array1D,
         PS: Array1D,
-        camber: Array1D,
-        m_prime_arr: Array1D,
+        i_pt: int,
     ) -> tuple[Array1D, Array1D]:
         """
         Compute the theta values of the trailing edge of the base blade profile on both
@@ -188,10 +189,10 @@ class Blade:
 
     @staticmethod
     def trim_LE(
-        LE_SS: Array1D,
-        LE_PS: Array1D,
         SS: Array1D,
         PS: Array1D,
+        LE_SS: Array1D,
+        LE_PS: Array1D,
     ):
         """
         Replace the leading edge theta values with the trimmed theta values
@@ -205,10 +206,10 @@ class Blade:
 
     @staticmethod
     def trim_TE(
-        TE_SS: Array1D,
-        TE_PS: Array1D,
         SS: Array1D,
         PS: Array1D,
+        TE_SS: Array1D,
+        TE_PS: Array1D,
     ):
         """
         Replace the trailing edge theta values with the trimmed theta values
@@ -221,13 +222,55 @@ class Blade:
         return SS, PS
 
     @staticmethod
+    def get_reduce_blade_profile_resolution_indices(
+        SS: Array1D,
+        PS: Array1D,
+        LE_SS: Array1D,
+        LE_PS: Array1D,
+        TE_SS: Array1D,
+        TE_PS: Array1D,
+        x_arr: Array1D,
+        r_arr: Array1D,
+        surf_trim_fac: float,
+        LE_trim_fac: float,
+        TE_trim_fac: float,
+    ) -> tuple[npt.NDArray, int, int, int]:
+        is_arrays_resolution_match(LE_SS, LE_PS, raise_err=True)
+        is_arrays_resolution_match(TE_SS, TE_PS, raise_err=True)
+
+        # Sample here
+        i_pt_surf = len(SS)
+        i_pt_LE = len(LE_SS)
+        i_pt_TE = len(TE_SS)
+        i_pt_mid = i_pt_surf - i_pt_LE - i_pt_TE
+
+        # Segment boundaries
+        i_LE_end = i_pt_LE
+        i_TE_start = i_pt_surf - i_pt_TE
+
+        # Points to keep
+        n_LE = max(2, int(round(i_pt_LE * LE_trim_fac)))
+        n_mid = max(2, int(round(i_pt_mid * surf_trim_fac)))
+        n_TE = max(2, int(round(i_pt_TE * TE_trim_fac)))
+
+        # Indices for each segment
+        idx_LE = np.linspace(0, i_LE_end - 1, n_LE, dtype=int)
+        idx_mid = np.linspace(i_LE_end, i_TE_start - 1, n_mid, dtype=int)
+        idx_TE = np.linspace(i_TE_start, i_pt_surf - 1, n_TE, dtype=int)
+
+        return (
+            np.unique(np.concatenate([idx_LE, idx_mid, idx_TE])),
+            len(idx_LE),
+            len(idx_mid),
+            len(idx_TE),
+        )
+
+    @staticmethod
     def sort_blade_surface_lists_by_increasing_span(
         span_frac_arr: Array1D,
         x_arr_span: Array1DList,
         r_arr_span: Array1DList,
-        camber_span: Array1DList,
-        periodic_low_span: Array1DList,
-        periodic_high_span: Array1DList,
+        # camber_span: Array1DList,
         SS_span: Array1DList,
         PS_span: Array1DList,
     ) -> ImpGenVals:
@@ -252,9 +295,7 @@ class Blade:
         is_arrays_resolution_match(
             x_arr_span,
             r_arr_span,
-            camber_span,
-            periodic_low_span,
-            periodic_high_span,
+            # camber_span,
             SS_span,
             PS_span,
             raise_err=True,
@@ -264,18 +305,14 @@ class Blade:
         span_ordered = np.array(span_frac_arr, dtype=float)[order]
         axial_ordered = np.stack(x_arr_span)[order]
         radial_ordered = np.stack(r_arr_span)[order]
-        camber_ordered = np.stack(camber_span)[order]
-        periodic_low_ordered = np.stack(periodic_low_span)[order]
-        periodic_high_ordered = np.stack(periodic_high_span)[order]
+        # camber_ordered = np.stack(camber_span)[order]
         SS_ordered = np.stack(SS_span)[order]
         PS_ordered = np.stack(PS_span)[order]
         return {
             "span_dens": span_ordered,
             "x_arr_ordered": axial_ordered,
             "r_arr_ordered": radial_ordered,
-            "camber_ordered": camber_ordered,
-            "periodic_low_ordered": periodic_low_ordered,
-            "periodic_high_ordered": periodic_high_ordered,
+            # "camber_ordered": camber_ordered,
             "SS_ordered": SS_ordered,
             "PS_ordered": PS_ordered,
         }

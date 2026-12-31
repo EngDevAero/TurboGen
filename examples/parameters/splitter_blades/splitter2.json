@@ -1,0 +1,38 @@
+{
+    "settings": {
+        "offset": 1.2,
+        "i_pt": 200
+    },
+    "span_frac": {
+        "0.0": {
+            "blade_prof": {
+                "i_pt_LE": 60,
+                "i_pt_TE": 100
+            }
+        },
+        "0.25": {
+            "blade_prof": {
+                "i_pt_LE": 60,
+                "i_pt_TE": 100
+            }
+        },
+        "0.5": {
+            "blade_prof": {
+                "i_pt_LE": 60,
+                "i_pt_TE": 100
+            }
+        },
+        "0.75": {
+            "blade_prof": {
+                "i_pt_LE": 60,
+                "i_pt_TE": 100
+            }
+        },
+        "1.0": {
+            "blade_prof": {
+                "i_pt_LE": 60,
+                "i_pt_TE": 100
+            }
+        }
+    }
+}

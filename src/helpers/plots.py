@@ -2,7 +2,6 @@
 
 from matplotlib import pyplot as plt
 from typing import Literal
-from matplotlib.lines import lineStyles
 import numpy as np
 
 from .converters import UnitConverter
@@ -10,17 +9,11 @@ from .converters import UnitConverter
 from src.constants.data_types import (
     Array1D,
     Array2D,
-    Array2DList,
     Point,
-    Coords3D,
 )
 from src.constants.plot_types import (
-    Figure2D,
     AxesFigure2D,
     FigComponents2D,
-    Figure3D,
-    AxesFigure3D,
-    FigComponents3D,
 )
 from src.constants.themes import Light_THEME, DARK_THEME
 

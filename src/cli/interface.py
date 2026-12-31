@@ -6,11 +6,7 @@ from src.impeller import (
 from src.helpers import Hooks
 
 from src.constants.literal_types import RotationDirect
-from src.constants.impeller_dict_types import (
-    PlotSettings,
-    DesignConstrains,
-    BladeSpanFrac,
-)
+from src.constants.impeller_dict_types import DesignConstrains, BladeSpanFrac
 
 
 class Interface:
@@ -84,16 +80,12 @@ class Interface:
             stat_change(f"BLADE SPAN FRACTION AT {float(span_frac)}")
 
             if beta["distrib"] == "bspline":
-                stat_change(
-                    f"{' '*4}Beta distribution     : B-spline"
-                )
+                stat_change(f"{' '*4}Beta distribution     : B-spline")
             else:
                 stat_change(f"{' '*4}Beta distribution     : Constant")
 
             if t_b["distrib"] == "bspline":
-                stat_change(
-                    f"{' '*4}Thickness distribution: B-spline"
-                )
+                stat_change(f"{' '*4}Thickness distribution: B-spline")
             else:
                 stat_change(f"{' '*4}Thickness distribution: Constant")
 

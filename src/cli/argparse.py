@@ -6,10 +6,7 @@ from .interface import Interface
 
 from src.helpers import Hooks
 from src.read_config import read_setup_dir
-from src.impeller import ImpellerDesign, BREPModelling, ImpPlots
 from src.run_sequences import RunSequences
-
-from src.constants.impeller_dict_types import DesignConstrains, BladeSpanFrac
 
 
 class ArgParse:
@@ -106,18 +103,18 @@ class ArgParse:
                 help="Plot blade profile",
             )
 
-            # Design profiles
+            # Blade cascade
+            parser.add_argument(
+                "--plot-blade-cascade",
+                action="store_true",
+                help="Plot blade cascade",
+            )
+
+            # All
             parser.add_argument(
                 "--plot-all",
                 action="store_true",
                 help="Plot all design profiles",
-            )
-
-            # Spline spanwise check
-            parser.add_argument(
-                "--plot-check-span",
-                action="store_true",
-                help="Plot spline spanwise to check if it crosses through design points",
             )
 
             # Save plots
@@ -191,7 +188,7 @@ class ArgParse:
             return
 
         # Initialise
-        design_constrains, blade_span_frac = read_setup_dir(dir)
+        design_constrains, blade_span_frac, splitters_span_frac = read_setup_dir(dir)
         Interface.show_info(design_constrains, blade_span_frac, hooks=hooks)
 
         # Plots
@@ -199,6 +196,9 @@ class ArgParse:
         plot_ang_distrib = args.plot_ang_distrib if args.plot_ang_distrib else False
         plot_t_b_distrib = args.plot_tb_distrib if args.plot_tb_distrib else False
         plot_blade_prof = args.plot_blade_prof if args.plot_blade_prof else False
+        plot_blade_cascade = (
+            args.plot_blade_cascade if args.plot_blade_cascade else False
+        )
         plot_all = args.plot_all if args.plot_all else False
         save = args.save_plots if args.save_plots else False
 
@@ -207,10 +207,12 @@ class ArgParse:
         imp_design = RunSequences.get_calc_2D_parameters(
             design_constrains,
             blade_span_frac,
+            splitters_span_frac,
             plot_meridional=plot_meridional,
             plot_ang_distrib=plot_ang_distrib,
             plot_t_b_distrib=plot_t_b_distrib,
             plot_blade_prof=plot_blade_prof,
+            plot_blade_cascade=plot_blade_cascade,
             plot_all=plot_all,
             span_frac_list=span_frac_list,
             save=save,
@@ -219,10 +221,8 @@ class ArgParse:
 
         # 3D parameters
         stream_frac_list = args.stream_frac if args.stream_frac else None
-        plot_check_span = args.plot_check_span if args.plot_check_span else False
         imp_design = RunSequences.get_calc_3D_parameters(
             imp_design,
-            plot_check_span=plot_check_span,
             stream_frac_list=stream_frac_list,
             save=save,
             hooks=hooks,
@@ -236,8 +236,8 @@ class ArgParse:
         args_solids = args.solids
         args_export_for_mesh = args.export_for_mesh
         args_out = args.out
-        args_preview = True if args.preview else False
-        args_edges = True if args.edges else False
+        args_preview = bool(args.preview)
+        args_edges = bool(args.edges)
 
         # Error messages to show message so the programme does not
         # quit silently.

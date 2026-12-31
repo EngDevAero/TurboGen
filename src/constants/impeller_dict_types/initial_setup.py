@@ -1,16 +1,9 @@
-from dataclasses import dataclass
 from typing import TypedDict
 
 from src.constants.literal_types import RotationDirect, CurveTypes
 from ..data_types import Point
 
 
-@dataclass
-class PlotSettings(TypedDict):
-    grid_dens: int
-
-
-@dataclass
 class _MeridionalCurves(TypedDict):
     """
     Parameters
@@ -28,13 +21,11 @@ class _MeridionalCurves(TypedDict):
     res: int
 
 
-@dataclass
 class _InletOutletParams(TypedDict):
     l: float
     res: int
 
 
-@dataclass
 class _BladeConstrains(TypedDict):
     """
     Parameters
@@ -52,7 +43,6 @@ class _BladeConstrains(TypedDict):
     span_dens: int
 
 
-@dataclass
 class DesignConstrains(TypedDict):
     meridional_curves: _MeridionalCurves
     inlet: _InletOutletParams
@@ -60,7 +50,6 @@ class DesignConstrains(TypedDict):
     blade: _BladeConstrains
 
 
-@dataclass
 class _BladeProfile(TypedDict):
     """
     Parameters
@@ -85,7 +74,6 @@ class _CurveConfig(TypedDict):
     ctrl_pts: list[list]
 
 
-@dataclass
 class BladeConfigAtSpanFrac(TypedDict):
     beta: _CurveConfig
     t_b: _CurveConfig
@@ -93,3 +81,24 @@ class BladeConfigAtSpanFrac(TypedDict):
 
 
 BladeSpanFrac = dict[str, BladeConfigAtSpanFrac]
+
+
+class SplitterConfigAtSpanFrac(TypedDict):
+    t_b: _CurveConfig
+    blade_prof: _BladeProfile
+
+
+SplitterSpanFrac = dict[str, BladeConfigAtSpanFrac]
+
+
+class _SplitterConfig(TypedDict):
+    offset: float
+    i_pt: int
+
+
+class Splitter(TypedDict):
+    settings: _SplitterConfig
+    span_frac: SplitterSpanFrac
+
+
+AllSplitters = dict[str, Splitter]

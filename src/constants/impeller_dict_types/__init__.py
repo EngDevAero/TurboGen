@@ -1,33 +1,39 @@
 from .initial_setup import (
-    PlotSettings,
     DesignConstrains,
     BladeConfigAtSpanFrac,
     BladeSpanFrac,
+    SplitterConfigAtSpanFrac,
+    AllSplitters,
 )
 from .vals import (
     CurveSettings,
     ImpBladeValsAtSpan,
     ImpBladeVals,
+    ImpSplitterValsAtSpan,
+    ImpSplitterVals,
     ImpDmainVals,
     ImpDmainStlines,
     ImpGenVals,
-    FullImp3D,
     ImpDesignVals,
 )
-from .brep import BREPParams
+from .brep import BREPSplines, BREPFaces, BREPSolids
 
 __all__ = [
-    "PlotSettings",
     "DesignConstrains",
     "BladeConfigAtSpanFrac",
     "BladeSpanFrac",
+    "SplitterConfigAtSpanFrac",
+    "AllSplitters",
     "CurveSettings",
     "ImpBladeValsAtSpan",
     "ImpBladeVals",
+    "ImpSplitterValsAtSpan",
+    "ImpSplitterVals",
     "ImpDmainVals",
     "ImpDmainStlines",
     "ImpGenVals",
-    "FullImp3D",
     "ImpDesignVals",
-    "BREPParams",
+    "BREPSplines",
+    "BREPFaces",
+    "BREPSolids",
 ]
