@@ -5,7 +5,6 @@ from typing import cast
 
 from src.constants.data_types import (
     Array1D,
-    Array2D,
     FloatArrayPair,
     FloatOrArray,
     Coords3D,

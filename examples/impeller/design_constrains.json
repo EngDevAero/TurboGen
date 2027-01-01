@@ -1,0 +1,24 @@
+{
+    "meridional_curves": {
+        "res": 500,
+        "pt_h1": [0.0, 0.02],
+        "pt_h2": [0.04, 0.065],
+        "pt_s1": [0.0, 0.04],
+        "pt_s2": [0.032, 0.065]
+    },
+    "inlet": {
+        "l": 0.01,
+        "res": 2
+    },
+    "outlet": {
+        "l": 0.02,
+        "res": 2
+    },
+    "blade": {
+        "n_blades": 11,
+        "tip_clrance": 0.0003,
+        "theta_direct": -1,
+        "theta_start": 0,
+        "span_dens": 10
+    }
+}

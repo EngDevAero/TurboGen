@@ -1,13 +1,12 @@
 """Contains all the equations for creating custom curves."""
 
 import numpy as np
-import numpy.typing as npt
 from scipy.interpolate import CubicSpline, BSpline
 from typing import Literal
 
 from .validations import is_arrays_resolution_match
 
-from src.constants.data_types import Point, Points, Array1D, Coords2D
+from src.constants.data_types import Point, Array1D, Coords2D
 from src.constants.impeller_dict_types import CurveSettings
 
 

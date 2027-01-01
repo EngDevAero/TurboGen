@@ -4,15 +4,21 @@ meridional design constains, streamline contours, and blade surface
 contours.
 """
 
-from typing import Literal, get_args
+from typing import Literal
 import numpy as np
 
+from src.curve_distributions import CurveDistributions
 from src.helpers import (
     Curves,
-    Blade,
+    BladeProfile,
     UnitConverter,
     is_arrays_resolution_match,
     Hooks,
+)
+from src.helpers.validations import (
+    ValidateDesignConstrains,
+    ValidateBladeSpanFrac,
+    ValidateSplitterBlades,
 )
 
 from src.constants.data_types import Array1D, Array1DList, Point, Coords2D
@@ -24,14 +30,15 @@ from src.constants.impeller_dict_types import (
     ImpDesignVals,
     DesignConstrains,
     BladeConfigAtSpanFrac,
-    BladeSpanFrac,
     SplitterConfigAtSpanFrac,
     AllSplitters,
     ImpSplitterVals,
 )
-from src.constants.literal_types import (
-    BladeSpanFracFileString,
-    CurveTypes,
+from src.constants.impeller_dict_types.initial_setup import (
+    MeridionalCurves,
+    InletOutletParams,
+    BladeConstrains,
+    BladeSpanFrac,
 )
 
 
@@ -40,7 +47,8 @@ class ImpellerDesign:
     Parameters
     ----------
     design_constrains:  Configuration data for design constrains.
-    blade_span_frac:    Configuration data for the blade at all specfied span fraction(s).
+    blade_span_frac:    Configuration data for the blade at all specfied span fractions.
+    all_splitters:      Configuration data for all splitters at all specfied span fractions.
     """
 
     def __init__(
@@ -51,9 +59,9 @@ class ImpellerDesign:
     ):
         # Design constrains
         meridional_curves = design_constrains["meridional_curves"]
-        blade = design_constrains["blade"]
         inlet = design_constrains["inlet"]
         outlet = design_constrains["outlet"]
+        blade = design_constrains["blade"]
 
         # Across span fractions
         self.blade_span_frac = blade_span_frac
@@ -66,6 +74,12 @@ class ImpellerDesign:
         self.pt_s2 = meridional_curves["pt_s2"]
         self.res = meridional_curves["res"]
 
+        # Inlet/Outlet domain
+        self.inlet_dmain_res = inlet["res"]
+        self.outlet_dmain_res = outlet["res"]
+        self.l_inlet = inlet["l"]
+        self.l_outlet = outlet["l"]
+
         # Blade
         self.n_blades = blade["n_blades"]
         self.theta_direct = blade["theta_direct"]
@@ -73,12 +87,6 @@ class ImpellerDesign:
         self.theta_start = blade["theta_start"]
         self.span_dens = blade["span_dens"]
         self.d_periodic = np.pi / self.n_blades
-
-        # Inlet/Outlet domain
-        self.inlet_dmain_res = inlet["res"]
-        self.outlet_dmain_res = outlet["res"]
-        self.l_inlet = inlet["l"]
-        self.l_outlet = outlet["l"]
 
         # Blade values
         self.blade_vals: ImpBladeVals = {}
@@ -137,26 +145,18 @@ class ImpellerDesign:
 
             # Calculate splitter blade if added
             if self.all_splitters:
-                beta_arr = self.blade_vals[span_frac]["beta_arr"]
-                camber = self.blade_vals[span_frac]["camber"]
-                t_b_dtrib = self.blade_vals[span_frac]["t_b_dtrib"]
-
                 for splitter_str, vals in self.all_splitters.items():
-                    offset = vals["settings"]["offset"]
-                    i_pt = vals["settings"]["i_pt"]
-
-                    config = vals["span_frac"][span_frac]
                     self._splitter_profile_values(
-                        splitter_str,
-                        span_frac,
-                        config,
-                        offset,
-                        i_pt,
-                        x_arr,
-                        r_arr,
-                        beta_arr,
-                        camber,
-                        t_b_dtrib,
+                        splitter_str=splitter_str,
+                        span_frac=span_frac,
+                        config=vals["span_frac"][span_frac],
+                        offset=vals["settings"]["offset"],
+                        i_pt=vals["settings"]["i_pt"],
+                        x_arr=x_arr,
+                        r_arr=r_arr,
+                        beta_arr=self.blade_vals[span_frac]["beta_arr"],
+                        camber=self.blade_vals[span_frac]["camber"],
+                        t_b_dtrib=self.blade_vals[span_frac]["t_b_dtrib"],
                     )
 
             if hooks and hooks.on_stat_change:
@@ -226,33 +226,33 @@ class ImpellerDesign:
         m_prime_arr = UnitConverter.axial_to_m_prime(x_arr, r_arr)
 
         # Angle distributions
-        beta_arr = self._get_beta_distribution(
-            self.res, span_frac, m_prime_arr, blade_span_frac_config
+        beta_arr = CurveDistributions.get_array_distribution(
+            blade_span_frac_config, m_prime_arr, self.res, "beta"
         )
-        camber = Blade.get_theta_distribution_from_beta(
+        camber = CurveDistributions.get_theta_distribution_from_beta(
             m_prime_arr, beta_arr, self.theta_start
         )
 
         # Thickness distribution
-        t_b_dtrib = self._get_thickness_distribution(
-            self.res, span_frac, m_prime_arr, blade_span_frac_config
+        t_b_dtrib = CurveDistributions.get_array_distribution(
+            blade_span_frac_config, m_prime_arr, self.res, "t_b"
         )
 
         # Base blade surface profile
-        base_SS = Blade.get_base_SS(m_prime_arr, r_arr, camber, t_b_dtrib)
-        base_PS = Blade.get_base_PS(m_prime_arr, r_arr, camber, t_b_dtrib)
+        base_SS = BladeProfile.get_base_SS(m_prime_arr, r_arr, camber, t_b_dtrib)
+        base_PS = BladeProfile.get_base_PS(m_prime_arr, r_arr, camber, t_b_dtrib)
 
         # LE and TE trim
         i_pt_LE = blade_span_frac_config["blade_prof"]["i_pt_LE"]
         i_pt_TE = blade_span_frac_config["blade_prof"]["i_pt_TE"]
-        LE_SS, LE_PS = Blade.get_trimmed_LE(
+        LE_SS, LE_PS = BladeProfile.get_trimmed_LE(
             m_prime_arr=m_prime_arr,
             camber=camber,
             SS=base_SS,
             PS=base_PS,
             i_pt=i_pt_LE,
         )
-        TE_SS, TE_PS = Blade.get_trimmed_TE(
+        TE_SS, TE_PS = BladeProfile.get_trimmed_TE(
             m_prime_arr=m_prime_arr,
             camber=camber,
             SS=base_SS,
@@ -276,71 +276,6 @@ class ImpellerDesign:
             TE_SS=TE_SS,
             TE_PS=TE_PS,
         )
-
-    def _get_beta_distribution(
-        self,
-        res: int,
-        span_frac: str,
-        m_prime_arr: Array1D,
-        blade_span_frac_config: BladeConfigAtSpanFrac,
-    ) -> Array1D:
-        """
-        Construct beta distribution curve depending on the type of distribution
-        that is set in the config.
-        """
-        distrib = blade_span_frac_config["beta"]["distrib"]
-
-        if distrib == "constant":
-            beta_arr = Blade.get_constant_beta_distribution(m_prime_arr)
-
-        elif distrib == "bspline":
-            beta = blade_span_frac_config["beta"]
-            ctrl_pts = [[pt[0], np.radians(pt[1])] for pt in beta["ctrl_pts"]]
-            x_arr, y_arr = Curves.bspline_coordinates(ctrl_pts, res)
-
-            m_norm = m_prime_arr / m_prime_arr[-1]
-            beta_arr = np.interp(m_norm, x_arr, y_arr)
-
-        else:
-            raise ValueError(
-                f"Error in '{BladeSpanFracFileString}': 'distrib' "
-                f"must be in {get_args(CurveTypes)}, got '{distrib}' "
-                f"at span fraction == {span_frac}"
-            )
-
-        return beta_arr
-
-    def _get_thickness_distribution(
-        self,
-        res: int,
-        span_frac: str,
-        m_prime_arr: Array1D,
-        blade_span_frac_config: BladeConfigAtSpanFrac | SplitterConfigAtSpanFrac,
-    ) -> Array1D:
-        """
-        Construct thickness distribution curve depending on the type of distribution
-        that is set in the config.
-        """
-        distrib = blade_span_frac_config["t_b"]["distrib"]
-
-        if distrib == "constant":
-            t_b = blade_span_frac_config["t_b"]["val"]
-            t_b_dtrib = Blade.get_constant_blade_thickness_distribution(
-                m_prime_arr=m_prime_arr, t_b=t_b
-            )
-
-        elif distrib == "bspline":
-            ctrl_pts = blade_span_frac_config["t_b"]["ctrl_pts"]
-            _, t_b_dtrib = Curves.bspline_coordinates(ctrl_pts, res)
-
-        else:
-            raise ValueError(
-                f"Error in '{BladeSpanFracFileString}': 'distrib' "
-                f"must be in {get_args(CurveTypes)}, got '{distrib}' "
-                f"at span fraction == {span_frac}"
-            )
-
-        return t_b_dtrib
 
     def _add_blade_data(
         self,
@@ -434,20 +369,24 @@ class ImpellerDesign:
         m_prime_arr_s = UnitConverter.axial_to_m_prime(x_arr_s, r_arr_s)
 
         # Base blade surface profile
-        base_SS = Blade.get_base_SS(m_prime_arr_s, r_arr_s, camber_s, t_b_dtrib_s)
-        base_PS = Blade.get_base_PS(m_prime_arr_s, r_arr_s, camber_s, t_b_dtrib_s)
+        base_SS = BladeProfile.get_base_SS(
+            m_prime_arr_s, r_arr_s, camber_s, t_b_dtrib_s
+        )
+        base_PS = BladeProfile.get_base_PS(
+            m_prime_arr_s, r_arr_s, camber_s, t_b_dtrib_s
+        )
 
         # LE and TE trim
         i_pt_LE = config["blade_prof"]["i_pt_LE"]
         i_pt_TE = config["blade_prof"]["i_pt_TE"]
-        LE_SS, LE_PS = Blade.get_trimmed_LE(
+        LE_SS, LE_PS = BladeProfile.get_trimmed_LE(
             m_prime_arr=m_prime_arr_s,
             camber=camber_s,
             SS=base_SS,
             PS=base_PS,
             i_pt=i_pt_LE,
         )
-        TE_SS, TE_PS = Blade.get_trimmed_TE(
+        TE_SS, TE_PS = BladeProfile.get_trimmed_TE(
             m_prime_arr=m_prime_arr_s,
             camber=camber_s,
             SS=base_SS,
@@ -509,7 +448,6 @@ class ImpellerDesign:
         is_arrays_resolution_match(TE_SS, TE_PS, raise_err=True)
 
         # Store values
-        self.splitter_vals[splitter_str][span_frac] = {}
         self.splitter_vals[splitter_str][span_frac] = {
             "x_arr": x_arr,
             "r_arr": r_arr,
@@ -798,9 +736,7 @@ class ImpellerDesign:
         stat_change = hooks.on_stat_change if hooks and hooks.on_stat_change else None
 
         if stat_change:
-            stat_change(
-                f"{' ' * 4}Number of indices at each segments"
-            )
+            stat_change(f"{' ' * 4}Number of indices at each segments")
 
         for span_frac, value in self.blade_vals.items():
             LE_SS = value["LE_SS"]
@@ -811,13 +747,13 @@ class ImpellerDesign:
             r_arr = value["r_arr"]
 
             # LE/TE trims
-            SS, PS = Blade.trim_LE(
+            SS, PS = BladeProfile.trim_LE(
                 value["base_SS"],
                 value["base_PS"],
                 LE_SS=LE_SS,
                 LE_PS=LE_PS,
             )
-            SS, PS = Blade.trim_TE(
+            SS, PS = BladeProfile.trim_TE(
                 SS,
                 PS,
                 TE_SS=TE_SS,
@@ -825,7 +761,7 @@ class ImpellerDesign:
             )
 
             idx, idx_LE, idx_mid, idx_TE = (
-                Blade.get_reduce_blade_profile_resolution_indices(
+                BladeProfile.get_blade_profile_sampled_indices(
                     SS,
                     PS,
                     LE_SS=LE_SS,
@@ -848,9 +784,7 @@ class ImpellerDesign:
             }
 
             if stat_change:
-                stat_change(
-                    f"{' ' * 4}{' ' * 4}At span fraction = {span_frac}"
-                )
+                stat_change(f"{' ' * 4}{' ' * 4}At span fraction = {span_frac}")
                 stat_change(
                     f"{' ' * 4}{' ' * 4}{' ' * 4}LE: {idx_LE}, Mid: {idx_mid}, TE: {idx_TE} Done."
                 )
@@ -878,9 +812,7 @@ class ImpellerDesign:
             )
 
             if stat_change:
-                stat_change(
-                    f"{' ' * 4}Number of indices at each segments"
-                )
+                stat_change(f"{' ' * 4}Number of indices at each segments")
 
             self.imp_design_vals["splitters"][splitter_str] = {}
 
@@ -893,13 +825,13 @@ class ImpellerDesign:
                 r_arr = config["r_arr"]
 
                 # LE/TE trims
-                SS, PS = Blade.trim_LE(
+                SS, PS = BladeProfile.trim_LE(
                     config["base_SS"],
                     config["base_PS"],
                     LE_SS=LE_SS,
                     LE_PS=LE_PS,
                 )
-                SS, PS = Blade.trim_TE(
+                SS, PS = BladeProfile.trim_TE(
                     SS,
                     PS,
                     TE_SS=TE_SS,
@@ -907,7 +839,7 @@ class ImpellerDesign:
                 )
 
                 idx, idx_LE, idx_mid, idx_TE = (
-                    Blade.get_reduce_blade_profile_resolution_indices(
+                    BladeProfile.get_blade_profile_sampled_indices(
                         SS,
                         PS,
                         LE_SS=LE_SS,
@@ -923,14 +855,11 @@ class ImpellerDesign:
                 )
 
                 if stat_change:
-                    stat_change(
-                        f"{' ' * 4}{' ' * 4}At span fraction = {span_frac}"
-                    )
+                    stat_change(f"{' ' * 4}{' ' * 4}At span fraction = {span_frac}")
                     stat_change(
                         f"{' ' * 4}{' ' * 4}{' ' * 4}LE: {idx_LE}, Mid: {idx_mid}, TE: {idx_TE} Done."
                     )
 
-                self.imp_design_vals["splitters"][splitter_str][span_frac] = {}
                 self.imp_design_vals["splitters"][splitter_str][span_frac] = {
                     "x_arr": x_arr[idx],
                     "r_arr": r_arr[idx],
@@ -962,15 +891,15 @@ class ImpellerDesign:
             SS_span.append(value["SS"])
             PS_span.append(value["PS"])
 
-        span_frac_arr = np.array(span_frac_list, dtype=float)
+        # span_frac_arr = np.array(span_frac_list, dtype=float)
 
         # Only useful for plotting spline spanwise
-        self.imp_design_vals_ordered = (
-            Blade.sort_blade_surface_lists_by_increasing_span(
-                span_frac_arr=span_frac_arr,
-                x_arr_span=x_arr_span,
-                r_arr_span=r_arr_span,
-                SS_span=SS_span,
-                PS_span=PS_span,
-            )
-        )
+        # self.imp_design_vals_ordered = (
+        #     Blade.sort_blade_surface_lists_by_increasing_span(
+        #         span_frac_arr=span_frac_arr,
+        #         x_arr_span=x_arr_span,
+        #         r_arr_span=r_arr_span,
+        #         SS_span=SS_span,
+        #         PS_span=PS_span,
+        #     )
+        # )

@@ -224,7 +224,7 @@ class RunSequences:
         brep_modelling = BREPModelling(
             imp_design_vals=imp_design.imp_design_vals,
             d_periodic=imp_design.d_periodic,
-            periodic_offset=imp_design.periodic_offset,
+            periodic_offset=getattr(imp_design, "periodic_offset", None),
             theta_direct=imp_design.theta_direct,
             tip_clrance=imp_design.tip_clrance,
             scale=1000,

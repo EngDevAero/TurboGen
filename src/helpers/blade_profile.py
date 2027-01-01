@@ -1,62 +1,16 @@
 """Blade geometry and angle distributions functions."""
 
-from scipy.interpolate import CubicSpline, PchipInterpolator
-from scipy.integrate import cumulative_trapezoid
-from typing import Literal
 import numpy as np
 import numpy.typing as npt
 
 from .curves import Curves
-
 from .validations import is_arrays_resolution_match
 
-from src.constants.data_types import Array1D, Array1DList, Array2D
+from src.constants.data_types import Array1D, Array1DList
 from src.constants.impeller_dict_types import ImpGenVals
 
 
-class Blade:
-    @staticmethod
-    def get_constant_beta_distribution(
-        m_prime_arr: Array1D, beta: float = np.radians(20)
-    ) -> Array1D:
-        """Returns an array for the constant beta distribution values across M-Prime."""
-        return np.full_like(m_prime_arr, beta)
-
-    @staticmethod
-    def get_theta_distribution_from_beta(
-        m_prime_arr: Array1D,
-        beta_arr: Array1D,
-        theta_start: float,
-    ) -> Array1D:
-        """
-        Compute all the theta values from beta, the calculated theta values represents
-        the blade camber.
-
-        Parameters
-        ----------
-        m_prime_arr: M-Prime from LE to TE.
-        beta_arr:    Beta distribution from LE to TE (rad).
-        theta_start: Theta at M-prime = 0 (rad).
-        """
-        res = len(beta_arr)
-        is_arrays_resolution_match(m_prime_arr, res=res, raise_err=True)
-        return theta_start + cumulative_trapezoid(
-            np.tan(beta_arr), m_prime_arr, initial=0
-        )
-
-        theta_dtrib = []
-        for i in range(res):
-            theta = theta_start + np.tan(beta_arr[i]) * m_prime_arr[i]
-            theta_dtrib.append(theta)
-        return np.array(theta_dtrib)
-
-    @staticmethod
-    def get_constant_blade_thickness_distribution(
-        m_prime_arr: Array1D, t_b: float
-    ) -> Array1D:
-        """Returns an array for the constant blade thickness values across M-Prime."""
-        return np.full_like(m_prime_arr, t_b)
-
+class BladeProfile:
     @staticmethod
     def get_base_SS(
         m_prime_arr: Array1D,
@@ -117,11 +71,11 @@ class Blade:
 
         Parameters
         ----------
-        i_pt:        The point of M-Prime from the LE.
+        m_prime_arr: M-Prime from LE to TE.
+        camber:      Camber line's theta values from LE to TE (rad).
         SS:          Suction surface profile.
         PS:          Pressure surface profile.
-        camber:      Camber line's theta values from LE to TE (rad).
-        m_prime_arr: M-Prime from LE to TE.
+        i_pt:        The point of M-Prime from the LE.
         """
         is_arrays_resolution_match(SS, PS, camber, m_prime_arr, raise_err=True)
         m_prime_R = m_prime_arr[i_pt] - m_prime_arr[0]
@@ -222,7 +176,7 @@ class Blade:
         return SS, PS
 
     @staticmethod
-    def get_reduce_blade_profile_resolution_indices(
+    def get_blade_profile_sampled_indices(
         SS: Array1D,
         PS: Array1D,
         LE_SS: Array1D,
@@ -249,9 +203,9 @@ class Blade:
         i_TE_start = i_pt_surf - i_pt_TE
 
         # Points to keep
-        n_LE = max(2, int(round(i_pt_LE * LE_trim_fac)))
-        n_mid = max(2, int(round(i_pt_mid * surf_trim_fac)))
-        n_TE = max(2, int(round(i_pt_TE * TE_trim_fac)))
+        n_LE = max(2, round(i_pt_LE * LE_trim_fac))
+        n_mid = max(2, round(i_pt_mid * surf_trim_fac))
+        n_TE = max(2, round(i_pt_TE * TE_trim_fac))
 
         # Indices for each segment
         idx_LE = np.linspace(0, i_LE_end - 1, n_LE, dtype=int)
@@ -270,7 +224,6 @@ class Blade:
         span_frac_arr: Array1D,
         x_arr_span: Array1DList,
         r_arr_span: Array1DList,
-        # camber_span: Array1DList,
         SS_span: Array1DList,
         PS_span: Array1DList,
     ) -> ImpGenVals:
@@ -295,7 +248,6 @@ class Blade:
         is_arrays_resolution_match(
             x_arr_span,
             r_arr_span,
-            # camber_span,
             SS_span,
             PS_span,
             raise_err=True,
@@ -305,48 +257,12 @@ class Blade:
         span_ordered = np.array(span_frac_arr, dtype=float)[order]
         axial_ordered = np.stack(x_arr_span)[order]
         radial_ordered = np.stack(r_arr_span)[order]
-        # camber_ordered = np.stack(camber_span)[order]
         SS_ordered = np.stack(SS_span)[order]
         PS_ordered = np.stack(PS_span)[order]
         return {
             "span_dens": span_ordered,
             "x_arr_ordered": axial_ordered,
             "r_arr_ordered": radial_ordered,
-            # "camber_ordered": camber_ordered,
             "SS_ordered": SS_ordered,
             "PS_ordered": PS_ordered,
         }
-
-    @staticmethod
-    def get_spanwise_density(span_arr: Array1D, n_pts: int) -> Array1D:
-        """Create the density fraction array shared by every spline."""
-        return np.linspace(span_arr[0], span_arr[-1], n_pts)
-
-    @staticmethod
-    def get_spline_across_span(
-        span_dens: Array1D,
-        span_ordered: Array1D,
-        values_ordered: Array2D,
-        n_pts: int,
-        method: Literal["cubic", "pchip"],
-    ) -> Array2D:
-        """
-        Construct splines across the span direction connecting all SS and PS
-        blade profile smoothly.
-
-        Parameters
-        ----------
-        span_dens:     Span length of every span section (m).
-        ss_list:        List of suction surface theta values (rad).
-        ps_list:        List of pressure surface theta values (rad).
-        span_frac_list: List of span fraction values.
-        n_pts:          Set number of points of the spline.
-        method:         Either CubicSpline or PchipInterpolator.
-        """
-        if method == "cubic" and len(span_ordered) < 3:
-            raise ValueError("Cubic spline needs at least 3 span fractions")
-        if np.any(np.diff(span_ordered) <= 0):
-            raise ValueError("'span_sort' must be strictly increasing")
-
-        Interp = CubicSpline if method == "cubic" else PchipInterpolator
-        return Interp(span_ordered, values_ordered, axis=0)(span_dens)

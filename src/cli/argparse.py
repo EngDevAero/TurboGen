@@ -4,13 +4,12 @@ import argparse
 
 from .interface import Interface
 
-from src.helpers import Hooks
-from src.read_config import read_setup_dir
+from src.helpers import Hooks, validate_config_setups
+from src.read_config import ReadConfig
 from src.run_sequences import RunSequences
 
 
 class ArgParse:
-
     @staticmethod
     def create_parser() -> argparse.ArgumentParser:
         parser = argparse.ArgumentParser()
@@ -53,6 +52,13 @@ class ArgParse:
                 "--solids",
                 action="store_true",
                 help="Create components solids",
+            )
+
+            # Override error
+            parser.add_argument(
+                "--override",
+                action="store_true",
+                help="Override configuration files validations",
             )
 
         def _blade_frac_args():
@@ -188,8 +194,26 @@ class ArgParse:
             return
 
         # Initialise
-        design_constrains, blade_span_frac, splitters_span_frac = read_setup_dir(dir)
+        design_constrains, blade_span_frac, splitters_span_frac, paths = (
+            ReadConfig.get_setup_config(dir)
+        )
+
         Interface.show_info(design_constrains, blade_span_frac, hooks=hooks)
+
+        # Validations
+        if args.override:
+            if hooks and hooks.on_warning:
+                hooks.on_warning("Overrode configuration files validations\n")
+        else:
+            validate_config_setups(
+                design_constrains,
+                blade_span_frac,
+                splitters_span_frac,
+                paths[0],
+                paths[1],
+                paths[2],
+                hooks=hooks,
+            )
 
         # Plots
         plot_meridional = args.plot_meridional if args.plot_meridional else False
@@ -239,35 +263,31 @@ class ArgParse:
         args_preview = bool(args.preview)
         args_edges = bool(args.edges)
 
-        # Error messages to show message so the programme does not
-        # quit silently.
-        if error:
-            # No single passage faces
-            if not args_single_pass:
-                if args_full_impeller:
-                    error(
-                        "Failed to create full impeller: single passage faces are "
-                        "required to create the full impeller, use "
-                        "'--single-pass' to create single passage faces"
-                    )
+        # '--single-pass' flag not given, no single passage faces created.
+        if error and not args_single_pass:
+            if args_full_impeller:
+                error(
+                    "Failed to create full impeller: single passage faces are "
+                    "required to create the full impeller, use "
+                    "'--single-pass' to create single passage faces"
+                )
 
-                if args_solids:
-                    error(
-                        "Failed to create single passage solids: single passage faces "
-                        "are required to create the solids, use '--single-pass' to "
-                        "create single passage faces"
-                    )
+            if args_solids:
+                error(
+                    "Failed to create single passage solids: single passage faces "
+                    "are required to create the solids, use '--single-pass' to "
+                    "create single passage faces"
+                )
 
-                if args_export_for_mesh and not args_solids:
-                    error(
-                        "Failed to export single passage solid: single passage solids "
-                        "are required for exporting, use '--solids' to create single "
-                        "passage solids"
-                    )
+            if args_export_for_mesh and not args_solids:
+                error(
+                    "Failed to export single passage solid: single passage solids "
+                    "are required for exporting, use '--solids' to create single "
+                    "passage solids"
+                )
 
         # BREP modelling
         if args_single_pass:
-
             # Single passage / Full impeller faces
             brep_modelling = RunSequences.get_brep_single_passage_faces(
                 imp_design,

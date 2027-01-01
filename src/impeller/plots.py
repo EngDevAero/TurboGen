@@ -2,7 +2,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from .design import ImpellerDesign
 
-from src.helpers import MeridionalPlots, BladePlots2D, Blade, UnitConverter
+from src.helpers import MeridionalPlots, BladePlots2D, BladeProfile, UnitConverter
 from src.helpers.plots import set_theme
 
 from src.constants.impeller_dict_types import BladeConfigAtSpanFrac
@@ -257,13 +257,13 @@ class ImpPlots:
 
         span_frac_str = str(span_frac)
         imp_design = self.blade_vals[span_frac_str]
-        SS, PS = Blade.trim_LE(
+        SS, PS = BladeProfile.trim_LE(
             LE_SS=imp_design["LE_SS"],
             LE_PS=imp_design["LE_PS"],
             SS=imp_design["base_SS"],
             PS=imp_design["base_PS"],
         )
-        SS, PS = Blade.trim_TE(
+        SS, PS = BladeProfile.trim_TE(
             TE_SS=imp_design["TE_SS"], TE_PS=imp_design["TE_PS"], SS=SS, PS=PS
         )
 
@@ -348,13 +348,13 @@ class ImpPlots:
 
         # Blade
         imp_design = self.blade_vals[span_frac_str]
-        SS, PS = Blade.trim_LE(
+        SS, PS = BladeProfile.trim_LE(
             LE_SS=imp_design["LE_SS"],
             LE_PS=imp_design["LE_PS"],
             SS=imp_design["base_SS"],
             PS=imp_design["base_PS"],
         )
-        SS, PS = Blade.trim_TE(
+        SS, PS = BladeProfile.trim_TE(
             TE_SS=imp_design["TE_SS"], TE_PS=imp_design["TE_PS"], SS=SS, PS=PS
         )
 
@@ -384,13 +384,13 @@ class ImpPlots:
 
         # Splitter
         for vals in self.splitter_vals.values():
-            SS_s, PS_s = Blade.trim_LE(
+            SS_s, PS_s = BladeProfile.trim_LE(
                 LE_SS=vals[span_frac_str]["LE_SS"],
                 LE_PS=vals[span_frac_str]["LE_PS"],
                 SS=vals[span_frac_str]["base_SS"],
                 PS=vals[span_frac_str]["base_PS"],
             )
-            SS_s, PS_s = Blade.trim_TE(
+            SS_s, PS_s = BladeProfile.trim_TE(
                 TE_SS=vals[span_frac_str]["TE_SS"],
                 TE_PS=vals[span_frac_str]["TE_PS"],
                 SS=SS_s,

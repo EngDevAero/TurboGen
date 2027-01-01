@@ -1,7 +1,9 @@
 from typing import Literal, TypeAlias
 
-DesignConstrainFileString = "design_constrains.json"
-BladeSpanFracFileString = "blade_span_frac.json"
+# Config files
+DESIGN_CONSTRAIN_FILENAME = "design_constrains.json"
+BLADE_SPAN_FRAC_FILENAME = "blade_span_frac.json"
+SPLITTER_BLADES_DIR = "splitter_blades"
 
 CurveTypes = Literal["constant", "bspline"]
 
