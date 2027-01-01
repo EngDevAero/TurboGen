@@ -15,13 +15,11 @@ can be displayed as a single passage or as the full component.
 - Meridional profile with streamlines and inlet/outlet normals.
 - Beta distribution and camber in the streamwise direction.
 - 2D blade profile at a chosen span fraction.
-- Spanwise spline check at chosen stream fractions.
 
 ![Meridional profile](docs/assets/meridional_profile.png)
 ![Blade's angle distributions](docs/assets/angle_distributions_at_05.png)
 ![Blade thickness distribution](docs/assets/blade_thickness_distribution_at_05.png)
 ![Blade profile](docs/assets/blade_profile_at_05.png)
-![Spanwise splines](docs/assets/spline_spanwise.png)
 
 ### 3D components
 - Single passage, Full impeller
@@ -37,9 +35,11 @@ can be displayed as a single passage or as the full component.
 ### File structure
 
 ```
-parameters/
+CASE_DIR/
 ├── design_constrains.json
-└── blade_span_frac.json
+├── blade_span_frac.json
+└── splitter_blades
+    └── splitter1.json
 ```
 
 ### `design_constrains.json`
@@ -151,138 +151,93 @@ Blade profile configuration.
             "distrib": "bspline",
             "deg": 3,
             "ctrl_pts": [
-                [0.0, 0.0],
-                [0.2, 20.0],
-                [0.3, 13.0],
-                [0.6, 5.0],
-                [1.0, 3.0]
+                [0.0, 0.0], [0.2, 20.0], [0.3, 13.0], [0.6, 5.0], [1.0, 3.0]
             ]
         },
         "t_b": {
             "distrib": "bspline", "deg": 3,
             "ctrl_pts": [
-                [0.0, 0.003],
-                [0.2, 0.002],
-                [0.3, 0.0015],
-                [0.6, 0.0015],
-                [1.0, 0.001]
+                [0.0, 0.003], [0.2, 0.002], [0.3, 0.0015], [0.6, 0.0015], [1.0, 0.001]
             ]
         },
-        "blade_prof": {
-            "i_pt_LE": 40,
-            "i_pt_TE": 100
-        }
-    },
-    "0.25": {
-        "beta": {
-            "distrib": "bspline",
-            "deg": 3,
-            "ctrl_pts": [
-                [0, 0],
-                [0.2, 20],
-                [0.3, 13],
-                [0.6, 5],
-                [1, 3]
-            ]
-        },
-        "t_b": {
-            "distrib": "bspline",
-            "deg": 3,
-            "ctrl_pts": [
-                [0, 0.003],
-                [0.2, 0.002],
-                [0.3, 0.0015],
-                [0.6, 0.0015],
-                [1, 0.001]
-            ]
-        },
-        "blade_prof": {
-            "i_pt_LE": 40,
-            "i_pt_TE": 100
-        }
+        "blade_prof": {"i_pt_LE": 40, "i_pt_TE": 100}
     },
     "0.5": {
         "beta": {
             "distrib": "bspline",
             "deg": 3,
             "ctrl_pts": [
-                [0, 0],
-                [0.2, 20],
-                [0.3, 13],
-                [0.6, 5],
-                [1, 3]
+                [0, 0], [0.2, 20], [0.3, 13], [0.6, 5], [1, 3]
             ]
         },
         "t_b": {
             "distrib": "bspline",
             "deg": 3,
             "ctrl_pts": [
-                [0, 0.003],
-                [0.2, 0.002],
-                [0.3, 0.0015],
-                [0.6, 0.0015],
-                [1, 0.001]
+                [0, 0.003], [0.2, 0.002], [0.3, 0.0015], [0.6, 0.0015], [1, 0.001]
             ]
         },
-        "blade_prof": {
-            "i_pt_LE": 40,
-            "i_pt_TE": 100
-        }
-    },
-    "0.75": {
-        "beta": {
-            "distrib": "bspline",
-            "deg": 3,
-            "ctrl_pts": [
-                [0, 0],
-                [0.2, 20],
-                [0.3, 13],
-                [0.6, 5],
-                [1, 3]
-            ]
-        },
-        "t_b": {
-            "distrib": "bspline",
-            "deg": 3,
-            "ctrl_pts": [
-                [0, 0.003],
-                [0.2, 0.002],
-                [0.3, 0.0015],
-                [0.6, 0.0015],
-                [1, 0.001]
-            ]
-        },
-        "blade_prof": {
-            "i_pt_LE": 40,
-            "i_pt_TE": 100
-        }
+        "blade_prof": {"i_pt_LE": 40, "i_pt_TE": 100}
     },
     "1.0": {
         "beta": {
             "distrib": "bspline",
             "deg": 3,
             "ctrl_pts": [
-                [0, 0],
-                [0.2, 20],
-                [0.3, 13],
-                [0.6, 5],
-                [1, 3]
+                [0, 0], [0.2, 20], [0.3, 13], [0.6, 5], [1, 3]
             ]
         },
         "t_b": {
             "distrib": "bspline",
             "deg": 3,
             "ctrl_pts": [
-                [0, 0.003],
-                [0.2, 0.002],
-                [0.3, 0.0015],
-                [0.6, 0.0015],
-                [1, 0.001]
+                [0, 0.003], [0.2, 0.002], [0.3, 0.0015], [0.6, 0.0015], [1, 0.001]
             ]
         },
-        "blade_prof": {
-            "i_pt_LE": 40,
-            "i_pt_TE": 100
+        "blade_prof": {"i_pt_LE": 40, "i_pt_TE": 100}
+    }
+}
+```
+
+### `splitter_blades/`
+All the splitter blade `.json` configurations store in this directory, each
+file contains the setup detail for a splitter blade that will be labelled
+as the stem of the file,
+e.g.'filename = `splitter1.json` -> splitter label = `splitter1`'.
+
+#### Section
+
+**`settings`**\
+Splitter blade settings.
+| Field | Type | Description |
+| --- | --- | --- |
+| `offset` | `float` | Offset factor from the blade, should be between 0 to 2. |
+| `i_pt` | `int` | The index number on the streamlines the splitter will starts from. |
+
+#### Structure Per Span Fraction
+
+**`blade_prof`**\
+Blade profile configuration.
+| Field | Type | Description |
+| --- | --- | --- |
+| `i_pt_LE` | `int` | Points from the leading edge of the blade profile, must be less than the resolution of the blade profile. |
+| `i_pt_TE` | `int` | Points from the trailing edge of the blade profile, must be less than the resolution of the blade profile. |
+
+> - **Span fractions:** Must match the span fractions specified in `blade_span_frac.json`.
+
+#### Example
+```json
+{
+    "settings": {"offset": 0.6, "i_pt": 100},
+    "span_frac": {
+        "0.0": {
+            "blade_prof": {"i_pt_LE": 60, "i_pt_TE": 100}
+        },
+        "0.5": {
+            "blade_prof": {"i_pt_LE": 60, "i_pt_TE": 100}
+        },
+        "1.0": {
+            "blade_prof": {"i_pt_LE": 60, "i_pt_TE": 100}
         }
     }
 }
@@ -298,6 +253,7 @@ Blade profile configuration.
 | `--single-pass` | `---` | `---` | Create the single passage solid. |
 | `--full-impeller` | `---` | `---` | Create the full impeller. |
 | `--solids` | `---` | `---` | Create components solids. |
+| `--override` | `---` | `---` | Override configuration files validation checks. |
 
 ### Values
 | Flag | Argument | Type | Description |
@@ -312,7 +268,7 @@ Blade profile configuration.
 | `--plot-ang-distrib` | `---` | `---` | Plot the blade's angle distributions. |
 | `--plot-tb-distrib` | `---` | `---` | Plot blade thickness distribution. |
 | `--plot-blade-prof` | `---` | `---` | Plot blade profile. |
-| `--plot-check-span` | `---` | `---` | Plot spline spanwise to check if it crosses through design points. |
+| `--plot-blade-cascade` | `---` | `---` | Plot blade cascade. |
 | `--plot-all` | `---` | `---` | Plot all design profiles. |
 | `--save-plots` | `---` | `---` | Save all plotted figures. |
 
@@ -331,4 +287,4 @@ Blade profile configuration.
 ### Help
 | Flag | Argument | Type | Description |
 | --- | --- | --- | --- |
-| `-h`, `--help` | `---` | `---` | Show help message |
+| `-h`, `--help` | `---` | `---` | Show help message. |
