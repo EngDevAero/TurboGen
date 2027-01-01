@@ -15,11 +15,6 @@ from src.helpers import (
     is_arrays_resolution_match,
     Hooks,
 )
-from src.helpers.validations import (
-    ValidateDesignConstrains,
-    ValidateBladeSpanFrac,
-    ValidateSplitterBlades,
-)
 
 from src.constants.data_types import Array1D, Array1DList, Point, Coords2D
 from src.constants.impeller_dict_types import (
@@ -34,12 +29,7 @@ from src.constants.impeller_dict_types import (
     AllSplitters,
     ImpSplitterVals,
 )
-from src.constants.impeller_dict_types.initial_setup import (
-    MeridionalCurves,
-    InletOutletParams,
-    BladeConstrains,
-    BladeSpanFrac,
-)
+from src.constants.impeller_dict_types.initial_setup import BladeSpanFrac
 
 
 class ImpellerDesign:

@@ -22,6 +22,16 @@ class UnitConverter:
         return cast(FloatArrayPair, np.radians(deg))
 
     @staticmethod
+    def coordinate_list_deg_to_rad(deg_list: list[list]):
+        """
+        Parameters
+        ----------
+        deg_list:   List of coordinates list where then second value
+                    in the coordinate list is in degrees.
+        """
+        return [[pt[0], np.radians(pt[1])] for pt in deg_list]
+
+    @staticmethod
     def rad_to_deg(rad: FloatArrayPair) -> FloatArrayPair:
         return cast(FloatArrayPair, np.degrees(rad))
 

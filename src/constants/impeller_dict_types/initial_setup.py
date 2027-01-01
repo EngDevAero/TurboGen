@@ -15,9 +15,9 @@ class CurveConfig(TypedDict):
     ctrl_pts:   B-spline control points, required if 'distrib' == 'bspline'.
     """
 
-    distrib: CurveTypes | Any | None
-    val: float | Any | None
-    ctrl_pts: list[list] | Any | None
+    distrib: CurveTypes
+    val: float
+    ctrl_pts: list[list]
 
 
 class BladeProfile(TypedDict):
@@ -30,8 +30,8 @@ class BladeProfile(TypedDict):
     i_pt_TE:  Number of points from TE to apply trim.
     """
 
-    i_pt_LE: int | Any | None
-    i_pt_TE: int | Any | None
+    i_pt_LE: int
+    i_pt_TE: int
 
 
 # --- design_constrains.json --------------------------------------------------
@@ -48,11 +48,11 @@ class MeridionalCurves(TypedDict):
     res:    Resolution of the curve.
     """
 
-    pt_h1: Point | Any | None
-    pt_h2: Point | Any | None
-    pt_s1: Point | Any | None
-    pt_s2: Point | Any | None
-    res: int | Any | None
+    pt_h1: Point
+    pt_h2: Point
+    pt_s1: Point
+    pt_s2: Point
+    res: int
 
 
 class InletOutletParams(TypedDict):
@@ -65,8 +65,8 @@ class InletOutletParams(TypedDict):
     res:    Resolution of the domain.
     """
 
-    l: float | Any | None
-    res: int | Any | None
+    l: float
+    res: int
 
 
 class BladeConstrains(TypedDict):
@@ -79,20 +79,20 @@ class BladeConstrains(TypedDict):
     theta_start:    Theta at LE (rad).
     """
 
-    n_blades: int | Any | None
-    theta_direct: RotationDirect | Any | None
-    tip_clrance: float | Any | None
-    theta_start: float | Any | None
-    span_dens: int | Any | None
+    n_blades: int
+    theta_direct: RotationDirect
+    tip_clrance: float
+    theta_start: float
+    span_dens: int
 
 
 class DesignConstrains(TypedDict):
     """All contents in 'design_constrains.json'."""
 
-    meridional_curves: MeridionalCurves | Any | None
-    inlet: InletOutletParams | Any | None
-    outlet: InletOutletParams | Any | None
-    blade: BladeConstrains | Any | None
+    meridional_curves: MeridionalCurves
+    inlet: InletOutletParams
+    outlet: InletOutletParams
+    blade: BladeConstrains
 
 
 # --- blade_span_frac.json ----------------------------------------------------
@@ -116,11 +116,11 @@ BladeSpanFrac = dict[str, BladeConfigAtSpanFrac]
 class SplitterConfigAtSpanFrac(TypedDict):
     """All contents at a single span fraction of the splitter."""
 
-    blade_prof: BladeProfile | Any | None
+    blade_prof: BladeProfile
 
 
 # Across all span fraction of the splitter
-SplitterSpanFrac = dict[str, BladeConfigAtSpanFrac] | Any | None
+SplitterSpanFrac = dict[str, BladeConfigAtSpanFrac]
 
 
 class SplitterSettings(TypedDict):
@@ -132,16 +132,16 @@ class SplitterSettings(TypedDict):
             will starts from.
     """
 
-    offset: float | Any | None
-    i_pt: int | Any | None
+    offset: float
+    i_pt: int
 
 
 class Splitter(TypedDict):
     """All configurations for a single splitter"""
 
-    settings: SplitterSettings | Any | None
-    span_frac: SplitterSpanFrac | Any | None
+    settings: SplitterSettings
+    span_frac: SplitterSpanFrac
 
 
 # More than one splitters could be added.
-AllSplitters = dict[str, Splitter] | Any | None
+AllSplitters = dict[str, Splitter]

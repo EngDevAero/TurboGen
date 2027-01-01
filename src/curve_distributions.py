@@ -2,6 +2,7 @@ from scipy.integrate import cumulative_trapezoid
 from typing import Literal, get_args
 import numpy as np
 
+from src.helpers.converters import UnitConverter
 from src.helpers.curves import Curves, is_arrays_resolution_match
 
 from src.constants.data_types import Array1D
@@ -18,7 +19,7 @@ class CurveDistributions:
         curve: Literal["beta", "t_b"],
     ) -> Array1D:
         """
-        Read the .json configuration file, return the array for the curve.
+        Read the .json configuration file, construct and return the array for the curve.
 
         Parameters
         ----------
@@ -35,8 +36,14 @@ class CurveDistributions:
             return CurveDistributions._get_constant_line_array(m_prime_arr, val)
 
         if distrib == "bspline":
-            pts = curr_curve["ctrl_pts"]
-            return CurveDistributions._get_bspline_from_config(pts, m_prime_arr, res)
+            ctrl_pts = curr_curve["ctrl_pts"]
+            if curve == "beta":
+                return CurveDistributions._get_bspline_from_config(
+                    UnitConverter.coordinate_list_deg_to_rad(ctrl_pts), m_prime_arr, res
+                )
+            return CurveDistributions._get_bspline_from_config(
+                ctrl_pts, m_prime_arr, res
+            )
 
         raise ValueError(
             f"Cannot create '{curve}' curve: 'distrib' must be in "
@@ -50,9 +57,8 @@ class CurveDistributions:
 
     @staticmethod
     def _get_bspline_from_config(
-        pts: list[list], m_prime_arr: Array1D, res: int
+        ctrl_pts: list[list], m_prime_arr: Array1D, res: int
     ) -> Array1D:
-        ctrl_pts = [[pt[0], np.radians(pt[1])] for pt in pts]
         x_arr, y_arr = Curves.bspline_coordinates(ctrl_pts, res)
         m_norm = m_prime_arr / m_prime_arr[-1]
         return np.interp(m_norm, x_arr, y_arr)

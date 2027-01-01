@@ -1,8 +1,13 @@
 from src.helpers import Hooks
 from src.cli import ArgParse
 
-if __name__ == "__main__":
 
+def main() -> None:
+    """
+    Entry function, setup function hooks, and initialise
+    command line interface parsers.
+    """
+    # Print to terminal
     hooks = Hooks(
         on_loading=lambda msg: print(f"{msg}..."),
         on_stat_change=lambda msg: print(msg),
@@ -10,4 +15,9 @@ if __name__ == "__main__":
         on_error=lambda msg: print(f"[Error] {msg}"),
     )
 
+    # Command line interface
     ArgParse.build_parser(hooks=hooks)
+
+
+if __name__ == "__main__":
+    main()

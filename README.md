@@ -1,6 +1,6 @@
 # TurboGen
 
-A Turbomachineary design tool that generates the full component in 3D. The geometry
+A Turbomachinery design tool that generates the full component in 3D. The geometry
 can be displayed as a single passage or as the full component.
 
 ## Features
@@ -28,7 +28,29 @@ can be displayed as a single passage or as the full component.
 ![Full impeller](docs/assets/full_impeller.png)
 
 ### Export
-- Export the 3D geometry as `.step`, compatable with CAD tools.
+- Export the 3D geometry as `.step`, compatible with CAD tools.
+
+## Quick Start
+
+### 1. Clone the repository
+```sh
+git clone https://github.com/EngDevAero/TurboGen.git
+```
+
+### 2. Install & Run
+
+With `uv` (recommended):
+```sh
+uv sync
+uv run turbogen -c examples/impeller_with_splitters/ --plot-all --single-pass --full-impeller --edges --preview
+```
+
+With `pip`:
+```sh
+python -m venv .venv
+source .venv/bin/activate
+turbogen -c examples/impeller_with_splitters/ --plot-all --single-pass --full-impeller --edges --preview
+```
 
 ## Configuration
 
@@ -36,13 +58,13 @@ can be displayed as a single passage or as the full component.
 
 ```
 CASE_DIR/
-├── design_constrains.json
+├── design_constraints.json
 ├── blade_span_frac.json
 └── splitter_blades
     └── splitter1.json
 ```
 
-### `design_constrains.json`
+### `design_constraints.json`
 Defines the global geometry, resolution, and blade layout settings for the design case.
 
 #### Sections
@@ -109,7 +131,7 @@ Configures global blade settings.
 
 ### `blade_span_frac.json`
 Defines span-wise (`0.0` to `1.0`) curve definitions and blade profile point
-inices across the blade span.
+indices across the blade span.
 
 > #### Requirements
 > - **Required keys:** `0.0` and `1.0` must always be present.

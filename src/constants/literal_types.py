@@ -1,7 +1,7 @@
 from typing import Literal, TypeAlias
 
 # Config files
-DESIGN_CONSTRAIN_FILENAME = "design_constrains.json"
+DESIGN_CONSTRAIN_FILENAME = "design_constraints.json"
 BLADE_SPAN_FRAC_FILENAME = "blade_span_frac.json"
 SPLITTER_BLADES_DIR = "splitter_blades"
 
